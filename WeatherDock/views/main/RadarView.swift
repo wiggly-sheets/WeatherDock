@@ -2,11 +2,22 @@ import SwiftUI
 import MapKit
 
 struct RadarView: View {
+    @AppStorage("radarZoom") private var radarZoom = "regional"
+    @AppStorage("radarShowRain") private var showRain = true
+    @AppStorage("radarShowSatellite") private var showSatellite = false
     @State private var maps: RadarMaps?
     @State private var frameIndex = 0
     @State private var isPlaying = false
     @State private var loadFailed = false
     @State private var playTask: Task<Void, Never>?
+
+    private var span: Double {
+        switch radarZoom {
+        case "local": return 1.2
+        case "wide": return 10
+        default: return 4.5
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -20,12 +31,40 @@ struct RadarView: View {
             }
             .padding(.horizontal, 14)
 
-            if let maps, !maps.frames.isEmpty {
-                RadarMapView(host: maps.host, frame: maps.frames[min(frameIndex, maps.frames.count - 1)],
-                             latitude: WeatherData.shared.latitude, longitude: WeatherData.shared.longitude)
-                    .frame(height: 260)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .padding(.horizontal, 14)
+            HStack(spacing: 12) {
+                Picker("Zoom", selection: $radarZoom) {
+                    Text("Local").tag("local")
+                    Text("Regional").tag("regional")
+                    Text("Wide").tag("wide")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 200)
+                Toggle("Rain", isOn: $showRain)
+                    .controlSize(.mini)
+                Toggle("Satellite", isOn: $showSatellite)
+                    .controlSize(.mini)
+                Spacer()
+            }
+            .font(.caption)
+            .padding(.horizontal, 14)
+            .onChange(of: showRain) { if !showRain && !showSatellite { showRain = true } }
+            .onChange(of: showSatellite) { if !showRain && !showSatellite { showRain = true } }
+
+            if let maps, !maps.frames.isEmpty || !maps.satelliteFrames.isEmpty {
+                RadarMapView(
+                    host: maps.host,
+                    frame: maps.frames.isEmpty ? nil : maps.frames[min(frameIndex, maps.frames.count - 1)],
+                    satelliteFrame: maps.satelliteFrames.isEmpty ? nil : maps.satelliteFrames[min(frameIndex, maps.satelliteFrames.count - 1)],
+                    showRain: showRain,
+                    showSatellite: showSatellite,
+                    span: span,
+                    latitude: WeatherData.shared.latitude,
+                    longitude: WeatherData.shared.longitude
+                )
+                .frame(height: 260)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal, 14)
 
                 HStack(spacing: 8) {
                     Button { togglePlay() } label: {
@@ -37,7 +76,7 @@ struct RadarView: View {
                     Slider(value: Binding(
                         get: { Double(frameIndex) },
                         set: { frameIndex = Int($0) }
-                    ), in: 0...Double(max(maps.frames.count - 1, 1)), step: 1)
+                    ), in: 0...Double(max(frameCount(maps) - 1, 1)), step: 1)
                     Text(frameDate(maps))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -62,14 +101,25 @@ struct RadarView: View {
         .onDisappear { stopPlay() }
     }
 
+    private func frameCount(_ maps: RadarMaps) -> Int {
+        max(maps.frames.count, maps.satelliteFrames.count, 1)
+    }
+
     private func frameDate(_ maps: RadarMaps) -> String {
-        let frame = maps.frames[min(frameIndex, maps.frames.count - 1)]
+        let source = maps.frames.isEmpty ? maps.satelliteFrames : maps.frames
+        guard !source.isEmpty else { return "" }
+        let frame = source[min(frameIndex, source.count - 1)]
         return Date(timeIntervalSince1970: TimeInterval(frame.time)).formatted(date: .omitted, time: .shortened)
     }
 
     private func load() async {
-        do { maps = try await WeatherAPI.radarMaps(); frameIndex = max((maps?.frames.count ?? 1) - 1, 0) }
-        catch { maps = nil; loadFailed = true }
+        do {
+            maps = try await WeatherAPI.radarMaps()
+            frameIndex = max(frameCount(maps!) - 1, 0)
+        } catch {
+            maps = nil
+            loadFailed = true
+        }
     }
 
     private func togglePlay() {
@@ -77,13 +127,13 @@ struct RadarView: View {
     }
 
     private func startPlay() {
-        guard let maps, maps.frames.count > 1 else { return }
+        guard let maps, frameCount(maps) > 1 else { return }
         isPlaying = true
         playTask = Task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(800))
                 if Task.isCancelled { break }
-                frameIndex = (frameIndex + 1) % maps.frames.count
+                frameIndex = (frameIndex + 1) % frameCount(maps)
             }
         }
     }
@@ -97,7 +147,11 @@ struct RadarView: View {
 
 private struct RadarMapView: NSViewRepresentable {
     var host: String
-    var frame: RadarFrame
+    var frame: RadarFrame?
+    var satelliteFrame: RadarFrame?
+    var showRain: Bool
+    var showSatellite: Bool
+    var span: Double
     var latitude: Double
     var longitude: Double
 
@@ -110,38 +164,57 @@ private struct RadarMapView: NSViewRepresentable {
         map.showsTraffic = false
         map.showsBuildings = false
         let center = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-        map.setRegion(MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: 7, longitudeDelta: 7)), animated: false)
+        map.setRegion(MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span)), animated: false)
         let annotation = MKPointAnnotation()
         annotation.coordinate = center
         map.addAnnotation(annotation)
-        context.coordinator.overlay.host = host
-        context.coordinator.overlay.path = frame.path
-        map.addOverlay(context.coordinator.overlay, level: .aboveRoads)
+        let c = context.coordinator
+        c.rainOverlay.host = host
+        c.rainOverlay.path = frame?.path ?? ""
+        c.satelliteOverlay.host = host
+        c.satelliteOverlay.path = satelliteFrame?.path ?? ""
+        c.lastShowRain = showRain
+        c.lastShowSatellite = showSatellite
+        if showSatellite { map.addOverlay(c.satelliteOverlay, level: .aboveRoads) }
+        if showRain { map.addOverlay(c.rainOverlay, level: .aboveRoads) }
         return map
     }
 
     func updateNSView(_ map: MKMapView, context: Context) {
-        context.coordinator.overlay.path = frame.path
-        map.removeOverlays(map.overlays.filter { $0 is MKTileOverlay })
-        map.addOverlay(context.coordinator.overlay, level: .aboveRoads)
+        let c = context.coordinator
+        c.rainOverlay.path = frame?.path ?? ""
+        c.satelliteOverlay.path = satelliteFrame?.path ?? ""
+        if c.lastShowRain != showRain || c.lastShowSatellite != showSatellite {
+            map.removeOverlays(map.overlays.filter { $0 is MKTileOverlay })
+            if showSatellite { map.addOverlay(c.satelliteOverlay, level: .aboveRoads) }
+            if showRain { map.addOverlay(c.rainOverlay, level: .aboveRoads) }
+            c.lastShowRain = showRain
+            c.lastShowSatellite = showSatellite
+        }
         let center = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-        if map.centerCoordinate.latitude != latitude || map.centerCoordinate.longitude != longitude {
-            map.setRegion(MKCoordinateRegion(center: center, span: map.region.span), animated: false)
+        let spanChanged = abs(map.region.span.latitudeDelta - span) > 0.01
+        if map.centerCoordinate.latitude != latitude || map.centerCoordinate.longitude != longitude || spanChanged {
+            map.setRegion(MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span)), animated: false)
         }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     final class Coordinator {
-        let overlay = RadarTileOverlay()
+        let rainOverlay = RadarTileOverlay(style: "/2/1_1.png")
+        let satelliteOverlay = RadarTileOverlay(style: "/0/0_0.png")
+        var lastShowRain = true
+        var lastShowSatellite = false
     }
 }
 
 private final class RadarTileOverlay: MKTileOverlay {
     var host = "https://tilecache.rainviewer.com"
     var path = ""
+    var style: String
 
-    override init(urlTemplate: String? = nil) {
+    init(style: String) {
+        self.style = style
         super.init(urlTemplate: nil)
         tileSize = CGSize(width: 256, height: 256)
         minimumZ = 0
@@ -150,7 +223,7 @@ private final class RadarTileOverlay: MKTileOverlay {
     }
 
     override func url(forTilePath tile: MKTileOverlayPath) -> URL {
-        URL(string: "\(host)\(path)/256/\(tile.z)/\(tile.x)/\(tile.y)/2/1_1.png")!
+        URL(string: "\(host)\(path)/256/\(tile.z)/\(tile.x)/\(tile.y)\(style)")!
     }
 }
 
