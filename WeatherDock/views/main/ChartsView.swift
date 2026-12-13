@@ -45,7 +45,7 @@ struct ChartsView: View {
             } else {
                 chart(for: data, metric: ChartMetric(rawValue: metricRaw) ?? .temperature)
                     .frame(height: 150)
-                    .padding(.horizontal, 36)
+                    .padding(.horizontal, 14)
                 if let selected = selectedHour(data) {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 12) {
@@ -106,10 +106,19 @@ struct ChartsView: View {
                 LineMark(x: .value("Time", hour.date), y: .value("UV", hour.uvIndex))
                     .foregroundStyle(Color.orange)
             }
+            if let selected = selectedHour(data) {
+                RuleMark(x: .value("Time", selected.date))
+                    .foregroundStyle(.secondary.opacity(0.6))
+                    .annotation(position: .top, alignment: annotationAlignment(for: selected, in: data), spacing: 4) {
+                        Text(selectionLabel(selected, metric))
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+                    }
+            }
         }
         .chartXSelection(value: $selectedDate)
-        .chartScrollableAxes(.horizontal)
-        .chartXVisibleDomain(length: 24 * 60 * 60)
         .chartXAxis {
             AxisMarks(values: .stride(by: .hour, count: 6)) { value in
                 AxisGridLine()
@@ -130,6 +139,24 @@ struct ChartsView: View {
         case "m/s": return kmh / 3.6
         default: return kmh * 0.621371
         }
+    }
+
+    private func selectionLabel(_ hour: HourData, _ metric: ChartMetric) -> String {
+        switch metric {
+        case .temperature: return Utils.displayTempString(hour.temperatureC)
+        case .precipitation: return "\(hour.precipitationProbability)%"
+        case .wind: return Utils.displayWind(hour.windKmh)
+        case .humidity: return "\(hour.humidity)%"
+        case .uv: return String(format: "%.1f", hour.uvIndex)
+        }
+    }
+
+    private func annotationAlignment(for selected: HourData, in data: [HourData]) -> Alignment {
+        guard let first = data.first?.date, let last = data.last?.date, last > first else { return .center }
+        let fraction = selected.date.timeIntervalSince(first) / last.timeIntervalSince(first)
+        if fraction > 0.66 { return .trailing }
+        if fraction < 0.33 { return .leading }
+        return .center
     }
 
     @ViewBuilder
