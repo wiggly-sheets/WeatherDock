@@ -7,7 +7,6 @@ struct GeneralSettingsView: View {
     @AppStorage("pressureUnit") private var pressureUnit = DefaultSettings.pressureUnit
     @AppStorage("timeFormat") private var timeFormat = DefaultSettings.timeFormat
     @AppStorage("refreshIntervalMinutes") private var refreshIntervalMinutes = DefaultSettings.refreshIntervalMinutes
-    @AppStorage("waqiToken") private var waqiToken = DefaultSettings.waqiToken
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -48,18 +47,9 @@ struct GeneralSettingsView: View {
             }
             .onChange(of: refreshIntervalMinutes) { WeatherData.shared.rescheduleTimer() }
 
-            Section("Services") {
-                SecureField("WAQI token (optional)", text: $waqiToken)
-                Text("Free token from aqicn.org/data-platform/token. Without a token, air quality uses Open-Meteo CAMS. The demo token always returns Shanghai and is ignored.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            Section("Startup") {
                 Toggle("Launch WeatherDock at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { setLaunchAtLogin(launchAtLogin) }
-            }
-            .onChange(of: waqiToken) {
-                Task { @MainActor in
-                    await WeatherData.shared.load(latitude: WeatherData.shared.latitude, longitude: WeatherData.shared.longitude, cityName: WeatherData.shared.currentWeather.city)
-                }
             }
         }
         .formStyle(.grouped)

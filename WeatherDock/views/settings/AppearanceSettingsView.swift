@@ -3,6 +3,7 @@ import SwiftUI
 struct AppearanceSettingsView: View {
     @AppStorage("showTemperature") private var showTemperature = DefaultSettings.showTemperature
     @AppStorage("showTempUnit") private var showTempUnit = DefaultSettings.showTempUnit
+    @AppStorage("menuBarIconStyle") private var menuBarIconStyle = DefaultSettings.menuBarIconStyle
     @AppStorage("showDescription") private var showDescription = DefaultSettings.showDescription
     @AppStorage("showCityName") private var showCityName = DefaultSettings.showCityName
     @AppStorage("showFeelsLike") private var showFeelsLike = DefaultSettings.showFeelsLike
@@ -21,6 +22,11 @@ struct AppearanceSettingsView: View {
     var body: some View {
         Form {
             Section("Menu bar button") {
+                Picker("Icon style", selection: $menuBarIconStyle) {
+                    Text("SF Symbols").tag("sf")
+                    Text("Nerd Font").tag("nerd")
+                    Text("Filled colour").tag("color")
+                }
                 Toggle("Show temperature", isOn: $showTemperature)
                 Toggle("Show temperature unit", isOn: $showTempUnit)
                 Toggle("Show short description", isOn: $showDescription)
@@ -65,6 +71,7 @@ struct AppearanceSettingsView: View {
         .formStyle(.grouped)
         .controlSize(.mini)
         .padding()
+        .onChange(of: menuBarIconStyle) { WeatherData.shared.refreshView() }
         .onChange(of: showTemperature) { WeatherData.shared.refreshView() }
         .onChange(of: showTempUnit) { WeatherData.shared.refreshView() }
         .onChange(of: showDescription) { WeatherData.shared.refreshView() }

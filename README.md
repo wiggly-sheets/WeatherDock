@@ -36,7 +36,7 @@ WeatherDock is a menu bar weather app for macOS. Click the temperature in your m
 This is a fork of the original open-source [WeatherDock](https://github.com/AlexStepanischev/WeatherDock) by Aleksandr Stepanischev, updated for macOS 26 with Liquid Glass, new data sources and charts. The original used WeatherKit and the OpenWeather API; this fork does not.
 
 > [!NOTE]
-> Everything is free. There is no paywall, no account and no API key to get. Air quality from WAQI is the one optional extra — it needs a free token you create yourself (see [Data sources](#data-sources)). Without one, air quality uses Open-Meteo CAMS instead.
+> Everything is free. There is no paywall, no account and no API key to get — weather, air quality and radar all work out of the box.
 
 ---
 
@@ -79,11 +79,12 @@ Settings → **General**:
 
 - Imperial or metric units, wind unit (automatic, km/h, m/s, mph), pressure unit (inHg, mmHg, hPa), 12/24-hour time
 - Refresh interval: 15 minutes, 30 minutes, 1 hour or 3 hours
-- Optional WAQI token, launch at login
+- Launch at login
 
 Settings → **Appearance**:
 
 - Menu bar button: temperature, temperature unit (°F/°C), short description, city, feels-like, humidity, wind, AQI
+- Menu bar icon style: SF Symbols, Nerd Font weather glyphs (subset bundled with the app), or filled multicolour SF Symbols
 - Popover sections: charts, hourly strip, daily forecast, radar, air quality
 - Default chart metric, accent colour, popover width (400–760 pt)
 
@@ -95,18 +96,8 @@ Settings → **Appearance**:
 | --- | --- | --- |
 | Weather forecast | [Open-Meteo](https://open-meteo.com) | No |
 | City search | [Open-Meteo geocoding](https://open-meteo.com) | No |
-| Air quality | [WAQI](https://waqi.info) with your token, else Open-Meteo CAMS | Optional |
+| Air quality | [Open-Meteo CAMS](https://open-meteo.com) | No |
 | Rain radar | [RainViewer](https://www.rainviewer.com), tiles © OpenStreetMap contributors | No |
-
-### Adding a WAQI token (optional)
-
-1. Create a free token at [aqicn.org/data-platform/token](https://aqicn.org/data-platform/token)
-2. Paste it in Settings → General → Services
-
-Without a token, air quality comes from Open-Meteo CAMS and is labelled as such in the popover.
-
-> [!WARNING]
-> Do not use the WAQI `demo` token. It ignores the requested location and always returns Shanghai. WeatherDock ignores it too and falls back to CAMS.
 
 ---
 
@@ -133,4 +124,4 @@ Open `WeatherDock.xcodeproj` in Xcode to run it. Set your own Development Team u
 
 MIT. Copyright © 2022 Aleksandr Stepanischev (original WeatherDock). See [LICENSE](LICENSE).
 
-Weather data by Open-Meteo. Air quality by WAQI / Open-Meteo CAMS. Radar by RainViewer.
+Weather data and air quality by Open-Meteo (CAMS). Radar by RainViewer. Menu bar Nerd Font glyphs: Symbols Nerd Font, subset bundled under WeatherDock/Fonts (SIL OFL 1.1, see https://github.com/ryanoasis/nerd-fonts).

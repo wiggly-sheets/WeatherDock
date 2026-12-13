@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct Utils {
     static var unitsOfMeasurement: String {
@@ -133,6 +134,55 @@ struct Utils {
         case 96, 99: return ("cloud.bolt.rain", "Thunderstorm with hail")
         default: return ("cloud.sun", "Unknown")
         }
+    }
+
+    static func filledIcon(code: Int, isDay: Bool = true) -> String {
+        switch code {
+        case 0: return isDay ? "sun.max.fill" : "moon.stars.fill"
+        case 1, 2: return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
+        case 3: return "cloud.fill"
+        case 45, 48: return "cloud.fog.fill"
+        case 51, 53, 55, 56, 57: return "cloud.drizzle.fill"
+        case 61, 63, 65: return "cloud.rain.fill"
+        case 66, 67: return "cloud.sleet.fill"
+        case 71, 73, 75, 77, 85, 86: return "cloud.snow.fill"
+        case 80, 81, 82: return "cloud.heavyrain.fill"
+        case 95: return "cloud.bolt.fill"
+        case 96, 99: return "cloud.bolt.rain.fill"
+        default: return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
+        }
+    }
+
+    static func nerdIcon(code: Int, isDay: Bool = true) -> String {
+        let cp: UInt32
+        switch code {
+        case 0: cp = isDay ? 0xE30D : 0xE32B
+        case 1: cp = isDay ? 0xE30C : 0xE379
+        case 2: cp = isDay ? 0xE302 : 0xE32E
+        case 3: cp = 0xE312
+        case 45, 48: cp = 0xE313
+        case 51, 53, 55, 56, 57: cp = isDay ? 0xE30B : 0xE328
+        case 61, 63, 65: cp = isDay ? 0xE308 : 0xE325
+        case 66, 67: cp = isDay ? 0xE306 : 0xE323
+        case 71, 73, 75, 77, 85, 86: cp = isDay ? 0xE30A : 0xE327
+        case 80, 81, 82: cp = isDay ? 0xE309 : 0xE326
+        case 95: cp = isDay ? 0xE30F : 0xE32A
+        case 96, 99: cp = isDay ? 0xE304 : 0xE321
+        default: cp = isDay ? 0xE302 : 0xE32E
+        }
+        return String(UnicodeScalar(cp)!)
+    }
+
+    static func nerdImage(code: Int, isDay: Bool) -> NSImage? {
+        guard let font = NSFont(name: "Symbols Nerd Font", size: 12) else { return nil }
+        let text = NSAttributedString(string: nerdIcon(code: code, isDay: isDay), attributes: [.font: font])
+        let size = text.size()
+        let image = NSImage(size: NSSize(width: ceil(size.width), height: ceil(size.height)))
+        image.lockFocus()
+        text.draw(at: .zero)
+        image.unlockFocus()
+        image.isTemplate = true
+        return image
     }
 }
 

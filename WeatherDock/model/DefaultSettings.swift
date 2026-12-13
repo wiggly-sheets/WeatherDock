@@ -7,6 +7,7 @@ struct DefaultSettings {
     static let getDataBy = GetDataBy.location.rawValue
     static let showTemperature = true
     static let showTempUnit = true
+    static let menuBarIconStyle = "sf"
     static let showDescription = false
     static let showCityName = false
     static let showFeelsLike = false
@@ -22,7 +23,6 @@ struct DefaultSettings {
     static let chartMetric = "temperature"
     static let accent = "blue"
     static let popoverWidth = 600.0
-    static let waqiToken = ""
     static let windUnit = "auto"
 
     static var userDefaults: [String: Any] {
@@ -33,6 +33,7 @@ struct DefaultSettings {
             "getDataBy": getDataBy,
             "showTemperature": showTemperature,
             "showTempUnit": showTempUnit,
+            "menuBarIconStyle": menuBarIconStyle,
             "showDescription": showDescription,
             "showCityName": showCityName,
             "showFeelsLike": showFeelsLike,
@@ -48,7 +49,6 @@ struct DefaultSettings {
             "chartMetric": chartMetric,
             "accent": accent,
             "popoverWidth": popoverWidth,
-            "waqiToken": waqiToken,
             "windUnit": windUnit,
         ]
     }

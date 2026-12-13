@@ -38,6 +38,7 @@
 		100000000000000000000004 /* ChartsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000003 /* ChartsView.swift */; };
 		100000000000000000000006 /* RadarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000005 /* RadarView.swift */; };
 		100000000000000000000008 /* AppearanceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000007 /* AppearanceSettingsView.swift */; };
+		200000000000000000000002 /* SymbolsNerdFont-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000001 /* SymbolsNerdFont-Regular.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -76,6 +77,7 @@
 		100000000000000000000003 /* ChartsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartsView.swift; sourceTree = "<group>"; };
 		100000000000000000000005 /* RadarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarView.swift; sourceTree = "<group>"; };
 		100000000000000000000007 /* AppearanceSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceSettingsView.swift; sourceTree = "<group>"; };
+		200000000000000000000001 /* SymbolsNerdFont-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = data; path = SymbolsNerdFont-Regular.ttf; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -156,6 +158,7 @@
 				E261C40B2832863A0048B5DE /* Info.plist */,
 				E261C3DA283283F50048B5DE /* Assets.xcassets */,
 				E261C3DF283283F50048B5DE /* WeatherDock.entitlements */,
+				200000000000000000000003 /* Fonts */,
 				E261C3DC283283F50048B5DE /* Preview Content */,
 			);
 			path = WeatherDock;
@@ -216,6 +219,14 @@
 				E2A0AAEF2833CFEF002AFACF /* screen2.png */,
 			);
 			path = images;
+			sourceTree = "<group>";
+		};
+		200000000000000000000003 /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				200000000000000000000001 /* SymbolsNerdFont-Regular.ttf */,
+			);
+			path = Fonts;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -285,6 +296,7 @@
 				E2A0AAF12833CFEF002AFACF /* screen2.png in Resources */,
 				E261C3E8283284E00048B5DE /* README.md in Resources */,
 				E261C3DB283283F50048B5DE /* Assets.xcassets in Resources */,
+				200000000000000000000002 /* SymbolsNerdFont-Regular.ttf in Resources */,
 				E2B90742291BC12900C35FC9 /* bmac.png in Resources */,
 				E2A0AAF02833CFEF002AFACF /* screen1.png in Resources */,
 			);

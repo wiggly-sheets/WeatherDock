@@ -155,28 +155,7 @@ enum WeatherAPI {
     }
 
     static func airQuality(latitude: Double, longitude: Double) async -> AirPollution {
-        let token = (UserDefaults.standard.string(forKey: "waqiToken") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !token.isEmpty, token.caseInsensitiveCompare("demo") != .orderedSame {
-            if let waqi = await waqi(latitude: latitude, longitude: longitude, token: token) {
-                return waqi
-            }
-        }
-        return await cams(latitude: latitude, longitude: longitude) ?? AirPollution()
-    }
-
-    private static func waqi(latitude: Double, longitude: Double, token: String) async -> AirPollution? {
-        let url = components("https://api.waqi.info/feed/geo:\(latitude);\(longitude)/", [("token", token)])
-        guard let r: WAQIResponse = try? await get(url), r.status == "ok", let data = r.data else { return nil }
-        var aq = AirPollution()
-        aq.aqi = data.aqi ?? 0
-        aq.category = AQI.category(for: aq.aqi)
-        aq.dominantPollutant = data.dominentpol ?? ""
-        aq.source = "WAQI"
-        aq.station = data.city?.name ?? ""
-        aq.pollutants = Pollutants(
-            pm25: data.iaqi?.pm25?.v, pm10: data.iaqi?.pm10?.v, co: data.iaqi?.co?.v,
-            no2: data.iaqi?.no2?.v, o3: data.iaqi?.o3?.v, so2: data.iaqi?.so2?.v, nh3: nil)
-        return aq
+        await cams(latitude: latitude, longitude: longitude) ?? AirPollution()
     }
 
     private static func cams(latitude: Double, longitude: Double) async -> AirPollution? {
@@ -277,27 +256,6 @@ private struct CAMSResponse: Decodable {
         var ammonia: Double?
         var us_aqi: Double?
         var european_aqi: Double?
-    }
-}
-
-private struct WAQIResponse: Decodable {
-    var status: String?
-    var data: Data?
-    struct Data: Decodable {
-        var aqi: Int?
-        var dominentpol: String?
-        var city: City?
-        var iaqi: IAQI?
-        struct City: Decodable { var name: String? }
-        struct IAQI: Decodable {
-            var pm25: Value?
-            var pm10: Value?
-            var co: Value?
-            var no2: Value?
-            var o3: Value?
-            var so2: Value?
-            struct Value: Decodable { var v: Double? }
-        }
     }
 }
 

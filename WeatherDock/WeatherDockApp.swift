@@ -54,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupMenuItem() {
         AppDelegate.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = AppDelegate.statusItem?.button {
-            Self.configureMenuButton(button: button, title: "--", systemSymbolName: "cloud.sun")
+            Self.configureMenuButton(button: button, title: "--", weather: CurrentWeatherData())
             button.action = #selector(menuButtonToggle)
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
@@ -69,9 +69,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu = statusBarMenu
     }
 
-    private static func configureMenuButton(button: NSStatusBarButton, title: String, systemSymbolName: String) {
-        button.image = NSImage(systemSymbolName: systemSymbolName, accessibilityDescription: nil)?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 12, weight: .regular))
+    private static func menuButtonImage(weather: CurrentWeatherData) -> NSImage? {
+        let style = UserDefaults.standard.string(forKey: "menuBarIconStyle") ?? DefaultSettings.menuBarIconStyle
+        let config = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
+        switch style {
+        case "color":
+            let filled = Utils.filledIcon(code: weather.weatherCode, isDay: weather.isDay)
+            let base = NSImage(systemSymbolName: filled, accessibilityDescription: nil)
+                ?? NSImage(systemSymbolName: weather.icon, accessibilityDescription: nil)
+            let image = base?.withSymbolConfiguration(config.applying(NSImage.SymbolConfiguration.preferringMulticolor()))
+            image?.isTemplate = false
+            return image
+        case "nerd":
+            if let image = Utils.nerdImage(code: weather.weatherCode, isDay: weather.isDay) { return image }
+            return NSImage(systemSymbolName: weather.icon, accessibilityDescription: nil)?.withSymbolConfiguration(config)
+        default:
+            return NSImage(systemSymbolName: weather.icon, accessibilityDescription: nil)?.withSymbolConfiguration(config)
+        }
+    }
+
+    private static func configureMenuButton(button: NSStatusBarButton, title: String, weather: CurrentWeatherData) {
+        button.image = menuButtonImage(weather: weather)
         button.imagePosition = .imageLeft
         button.font = NSFont.systemFont(ofSize: 12)
         button.title = title
@@ -117,7 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             title += "AQI \(aq.aqi)"
         }
         if title.isEmpty { title = "--°\(Utils.getTempMeasurement())" }
-        configureMenuButton(button: button, title: title, systemSymbolName: w.icon)
+        configureMenuButton(button: button, title: title, weather: w)
     }
 
     @objc private func menuButtonToggle(sender: AnyObject) {

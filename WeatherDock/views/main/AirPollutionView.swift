@@ -39,7 +39,6 @@ struct AQPopoverView: View {
     var body: some View {
         let aq = WeatherData.shared.airPollution
         let p = aq.pollutants
-        let isWAQI = aq.source == "WAQI"
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(aq.aqi > 0 ? "\(aq.aqi)" : "—")
@@ -51,7 +50,7 @@ struct AQPopoverView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            Text(isWAQI ? "Values are WAQI pollutant sub-indices." : "Values in µg/m³ from Open-Meteo CAMS.")
+            Text("Values in µg/m³ from Open-Meteo CAMS.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {

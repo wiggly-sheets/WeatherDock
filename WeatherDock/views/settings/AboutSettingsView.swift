@@ -15,7 +15,7 @@ struct AboutSettingsView: View {
                         }
                     }
                     Text("Current weather, charts, rain radar and air quality in your menu bar. No account and no API key are required. Every feature is free.")
-                    Text("Weather data: [Open-Meteo](https://open-meteo.com). Air quality: [WAQI](https://waqi.info) when you add a free token, otherwise Open-Meteo CAMS. Radar: [RainViewer](https://www.rainviewer.com). Tiles © OpenStreetMap contributors.")
+                    Text("Weather data: [Open-Meteo](https://open-meteo.com). Air quality: Open-Meteo CAMS. Radar: [RainViewer](https://www.rainviewer.com). Tiles © OpenStreetMap contributors.")
                 }
             }
             Section("Credits") {
