@@ -6,6 +6,8 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+## [3.1.3] - 2026-12-13
+
 ### Fixed
 
 - Multiple chart metrics now render as small multiples, one raw-scale chart per metric with its own fill, instead of normalised overlays whose fill pinched to zero at each series minimum. Precipitation bars use the true 0-100% chance scale.
