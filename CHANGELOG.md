@@ -6,6 +6,8 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-13
+
 ### Added
 
 - Radar zoom presets (Local, Regional, Wide) and a satellite cloud layer from NASA GIBS that can run alongside the animated rain layer.
