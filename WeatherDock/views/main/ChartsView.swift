@@ -81,14 +81,6 @@ struct ChartsView: View {
                     .frame(height: 120)
             } else {
                 chart(for: data, metrics: metrics)
-                    .frame(maxWidth: .infinity, minHeight: 150, maxHeight: 150)
-                    .padding(.horizontal, 48)
-                if metrics.count > 1, let anchor = metrics.first(where: { $0 != .precipitation }) {
-                    Text("Shaded: \(anchor.label) · series scaled to own range — tap chart for exact values")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 14)
-                }
                 if let selected = selectedHour(data) {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 12) {
@@ -156,57 +148,95 @@ struct ChartsView: View {
         }
     }
 
-    private func normalizedValue(_ hour: HourData, _ metric: ChartMetric, ranges: [ChartMetric: (min: Double, max: Double)]) -> Double {
-        guard let range = ranges[metric] else { return 0 }
-        let span = range.max - range.min
-        return span > 0 ? (rawValue(hour, metric) - range.min) / span * 100 : (metric == .precipitation ? 0 : 50)
-    }
-
     @ViewBuilder
     private func chart(for data: [HourData], metrics: [ChartMetric]) -> some View {
         let ranges: [ChartMetric: (min: Double, max: Double)] = Dictionary(uniqueKeysWithValues: metrics.map { metric in
             let values = data.map { rawValue($0, metric) }
             return (metric, (values.min() ?? 0, values.max() ?? 1))
         })
-        let anchor = metrics.first { $0 != .precipitation }
-        Chart {
-            if let anchor {
-                ForEach(data) { hour in
-                    AreaMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, anchor, ranges: ranges)))
-                        .foregroundStyle(metricColor(anchor).opacity(0.18))
+        let rowHeight: CGFloat = metrics.count == 1 ? 150 : 64
+        let selected = selectedHour(data)
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(metrics) { metric in
+                let colour = metricColor(metric)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Label(metric.label, systemImage: metric.icon)
+                            .foregroundStyle(colour)
+                            .font(.caption2.weight(.semibold))
+                        Text(rangeLabel(metric, ranges[metric]!))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    Chart {
+                        if metric == .precipitation {
+                            ForEach(data) { hour in
+                                BarMark(x: .value("Time", hour.date), y: .value("Value", rawValue(hour, metric)))
+                                    .foregroundStyle(colour.opacity(0.55))
+                                    .cornerRadius(2)
+                            }
+                        } else {
+                            ForEach(data) { hour in
+                                AreaMark(x: .value("Time", hour.date), y: .value("Value", rawValue(hour, metric)), series: .value("Metric", metric.label), stacking: .unstacked)
+                                    .foregroundStyle(colour.opacity(0.18))
+                                    .interpolationMethod(.linear)
+                                LineMark(x: .value("Time", hour.date), y: .value("Value", rawValue(hour, metric)), series: .value("Metric", metric.label))
+                                    .foregroundStyle(colour)
+                                    .lineStyle(StrokeStyle(lineWidth: 2))
+                                    .interpolationMethod(.linear)
+                            }
+                        }
+                        if let selected {
+                            RuleMark(x: .value("Time", selected.date))
+                                .foregroundStyle(.secondary.opacity(0.6))
+                        }
+                    }
+                    .chartXSelection(value: $selectedDate)
+                    .chartYScale(domain: yDomain(metric, ranges[metric]!))
+                    .chartXAxis {
+                        if metric == metrics.last {
+                            AxisMarks(values: .stride(by: .hour, count: 6)) { value in
+                                AxisGridLine()
+                                AxisValueLabel(format: .dateTime.hour())
+                            }
+                        } else {
+                            AxisMarks(values: .stride(by: .hour, count: 6)) { _ in
+                                AxisGridLine()
+                            }
+                        }
+                    }
+                    .chartYAxis {
+                        AxisMarks(position: .leading) { _ in
+                            AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                            AxisValueLabel()
+                        }
+                    }
+                    .font(.caption2)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: rowHeight)
                 }
-            }
-            if metrics.contains(.precipitation) {
-                ForEach(data) { hour in
-                    BarMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, .precipitation, ranges: ranges)))
-                        .foregroundStyle(metricColor(.precipitation).opacity(0.45))
-                        .cornerRadius(2)
-                }
-            }
-            ForEach(metrics.filter { $0 != .precipitation }) { metric in
-                ForEach(data) { hour in
-                    LineMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, metric, ranges: ranges)))
-                        .foregroundStyle(metricColor(metric))
-                        .lineStyle(StrokeStyle(lineWidth: 2))
-                }
-            }
-            if let selected = selectedHour(data) {
-                RuleMark(x: .value("Time", selected.date))
-                    .foregroundStyle(.secondary.opacity(0.6))
             }
         }
-        .chartXSelection(value: $selectedDate)
-        .chartYScale(domain: 0...100)
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 6)) { value in
-                AxisGridLine()
-                AxisValueLabel(format: .dateTime.hour())
-            }
-        }
-        .chartYAxis {
-            AxisMarks(position: .leading) { _ in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
-            }
+        .padding(.horizontal, 14)
+    }
+
+    private func yDomain(_ metric: ChartMetric, _ range: (min: Double, max: Double)) -> ClosedRange<Double> {
+        if metric == .precipitation { return 0...100 }
+        let span = range.max - range.min
+        guard span > 0 else { return (range.min - 0.5)...(range.max + 0.5) }
+        var lo = range.min - span * 0.15
+        if metric == .wind || metric == .uv { lo = max(0, lo) }
+        return lo...(range.max + span * 0.15)
+    }
+
+    private func rangeLabel(_ metric: ChartMetric, _ range: (min: Double, max: Double)) -> String {
+        switch metric {
+        case .temperature: return "\(Int(range.min.rounded()))–\(Int(range.max.rounded()))°\(Utils.getTempMeasurement())"
+        case .precipitation: return "\(Int(range.min))–\(Int(range.max))%"
+        case .wind: return "\(Int(range.min.rounded()))–\(Int(range.max.rounded())) \(Utils.getSpeedMeasurement())"
+        case .humidity: return "\(Int(range.min))–\(Int(range.max))%"
+        case .uv: return String(format: "%.1f–%.1f", range.min, range.max)
         }
     }
 
