@@ -66,10 +66,14 @@ struct RadarView: View {
             .font(.caption)
             .padding(.horizontal, 14)
             .onChange(of: showRain) {
-                if !showRain && !showSatellite { showRain = true }
-                else if !showRain { stopPlay() }
+                if showRain { showSatellite = false }
+                else if !showSatellite { showRain = true }
+                else { stopPlay() }
             }
-            .onChange(of: showSatellite) { if !showRain && !showSatellite { showRain = true } }
+            .onChange(of: showSatellite) {
+                if showSatellite { showRain = false; stopPlay() }
+                else if !showRain { showSatellite = true }
+            }
 
             if let maps {
                 RadarMapView(
@@ -86,7 +90,6 @@ struct RadarView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .padding(.horizontal, 14)
 
-                if showRain {
                 HStack(spacing: 8) {
                     Button { togglePlay() } label: {
                         Image(systemName: isPlaying ? "pause.fill" : "play.fill")
@@ -106,12 +109,7 @@ struct RadarView: View {
                         .frame(width: 118, alignment: .trailing)
                 }
                 .padding(.horizontal, 14)
-                } else {
-                    Text("Latest satellite imagery · NASA GIBS (EOSDIS)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 14)
-                }
+                .opacity(showRain ? 1 : 0.45)
             } else if loadFailed {
                 VStack(spacing: 8) {
                     ContentUnavailableView("Radar unavailable", systemImage: "cloud.slash", description: Text("RainViewer frames could not be loaded."))
@@ -135,6 +133,7 @@ struct RadarView: View {
         .padding(.vertical, 4)
         .task { await load() }
         .onAppear {
+            if showRain && showSatellite { showSatellite = false }
             Task { await load(refreshIfStale: true) }
         }
         .onDisappear { stopPlay() }
