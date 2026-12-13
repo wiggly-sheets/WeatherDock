@@ -23,6 +23,7 @@ struct ChartsView: View {
     var body: some View {
         let data = WeatherData.shared.hourlyNext(48)
         let tz = WeatherData.shared.utcOffset
+        let metric = ChartMetric(rawValue: metricRaw) ?? .temperature
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Forecast charts")
@@ -43,7 +44,7 @@ struct ChartsView: View {
                 ContentUnavailableView("No chart data", systemImage: "chart.line.uptrend.xyaxis")
                     .frame(height: 120)
             } else {
-                chart(for: data, metric: ChartMetric(rawValue: metricRaw) ?? .temperature)
+                chart(for: data, metric: metric)
                     .frame(height: 150)
                     .padding(.horizontal, 48)
                 if let selected = selectedHour(data) {

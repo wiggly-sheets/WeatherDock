@@ -48,7 +48,7 @@ struct GeneralSettingsView: View {
             .onChange(of: refreshIntervalMinutes) { WeatherData.shared.rescheduleTimer() }
 
             Section("Startup") {
-                Toggle("Launch WeatherDock at login", isOn: $launchAtLogin)
+                Toggle("Launch at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { setLaunchAtLogin(launchAtLogin) }
             }
         }

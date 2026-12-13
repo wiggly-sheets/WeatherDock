@@ -27,22 +27,22 @@ struct AppearanceSettingsView: View {
                     Text("Nerd Font").tag("nerd")
                     Text("Filled colour").tag("color")
                 }
-                Toggle("Show temperature", isOn: $showTemperature)
-                Toggle("Show temperature unit", isOn: $showTempUnit)
-                Toggle("Show short description", isOn: $showDescription)
-                Toggle("Show city name", isOn: $showCityName)
-                Toggle("Show feels-like temperature", isOn: $showFeelsLike)
-                Toggle("Show humidity", isOn: $showHumidity)
-                Toggle("Show wind", isOn: $showWind)
-                Toggle("Show air quality in menu bar", isOn: $showAQI)
+                Toggle("Temperature", isOn: $showTemperature)
+                Toggle("Temperature unit", isOn: $showTempUnit)
+                Toggle("Description", isOn: $showDescription)
+                Toggle("City name", isOn: $showCityName)
+                Toggle("Feels like", isOn: $showFeelsLike)
+                Toggle("Humidity", isOn: $showHumidity)
+                Toggle("Wind", isOn: $showWind)
+                Toggle("Air quality", isOn: $showAQI)
             }
 
             Section("Sections in popover") {
-                Toggle("Show charts", isOn: $showCharts)
-                Toggle("Show hourly strip", isOn: $showHourly)
-                Toggle("Show daily forecast", isOn: $showDaily)
-                Toggle("Show rain radar", isOn: $showRadar)
-                Toggle("Show air quality section", isOn: $showAirQuality)
+                Toggle("Charts", isOn: $showCharts)
+                Toggle("Hourly strip", isOn: $showHourly)
+                Toggle("Daily forecast", isOn: $showDaily)
+                Toggle("Rain radar", isOn: $showRadar)
+                Toggle("Air quality", isOn: $showAirQuality)
             }
 
             Section("Charts and accent") {
