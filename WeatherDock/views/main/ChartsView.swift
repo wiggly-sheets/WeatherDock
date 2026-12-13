@@ -89,6 +89,7 @@ struct ChartsView: View {
                         HStack(spacing: 12) {
                             ForEach([ChartMetric.temperature] + metrics.filter { $0 != .temperature }) { metric in
                                 Label(selectionLabel(selected, metric), systemImage: metric.icon)
+                                    .fontWeight(.semibold)
                                     .foregroundStyle(metricColor(metric))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.75)
@@ -175,23 +176,27 @@ struct ChartsView: View {
                         if metric == .precipitation {
                             ForEach(data) { hour in
                                 BarMark(x: .value("Time", hour.date), y: .value("Value", rawValue(hour, metric)))
-                                    .foregroundStyle(colour.opacity(0.55))
-                                    .cornerRadius(2)
+                                    .foregroundStyle(colour.opacity(0.75))
+                                    .cornerRadius(3)
                             }
                         } else {
                             ForEach(data) { hour in
                                 AreaMark(x: .value("Time", hour.date), y: .value("Value", rawValue(hour, metric)), series: .value("Metric", metric.label), stacking: .unstacked)
-                                    .foregroundStyle(colour.opacity(0.18))
-                                    .interpolationMethod(.linear)
+                                    .foregroundStyle(LinearGradient(colors: [colour.opacity(0.38), colour.opacity(0.03)], startPoint: .top, endPoint: .bottom))
+                                    .interpolationMethod(.monotone)
                                 LineMark(x: .value("Time", hour.date), y: .value("Value", rawValue(hour, metric)), series: .value("Metric", metric.label))
                                     .foregroundStyle(colour)
                                     .lineStyle(StrokeStyle(lineWidth: 2))
-                                    .interpolationMethod(.linear)
+                                    .interpolationMethod(.monotone)
                             }
                         }
                         if let selected {
                             RuleMark(x: .value("Time", selected.date))
-                                .foregroundStyle(.secondary.opacity(0.6))
+                                .foregroundStyle(.secondary.opacity(0.35))
+                                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                            PointMark(x: .value("Time", selected.date), y: .value("Value", rawValue(selected, metric)))
+                                .foregroundStyle(colour)
+                                .symbolSize(60)
                         }
                     }
                     .chartXSelection(value: $selectedDate)
@@ -212,6 +217,7 @@ struct ChartsView: View {
                     .chartYAxis {
                         AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
                             AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                            .foregroundStyle(.secondary.opacity(0.25))
                             AxisTick()
                             if let v = value.as(Double.self) {
                                 AxisValueLabel {
@@ -292,6 +298,7 @@ struct ChartsView: View {
                 .chartYAxis {
                     AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
                         AxisGridLine()
+                            .foregroundStyle(.secondary.opacity(0.25))
                         AxisTick()
                         if let v = value.as(Double.self) {
                             AxisValueLabel { Text("\(Int(v.rounded()))°") }
