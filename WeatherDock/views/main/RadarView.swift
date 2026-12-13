@@ -1,5 +1,7 @@
 import SwiftUI
 import MapKit
+import ImageIO
+import UniformTypeIdentifiers
 
 struct RadarView: View {
     @AppStorage("radarZoom") private var radarZoom = "regional"
@@ -9,12 +11,13 @@ struct RadarView: View {
     @State private var frameIndex = 0
     @State private var isPlaying = false
     @State private var loadFailed = false
+    @State private var lastLoadedAt: Date?
     @State private var playTask: Task<Void, Never>?
 
     private var satelliteLayer: String {
         let lon = WeatherData.shared.longitude
-        if lon < -130 { return "GOES-West_ABI_GeoColor" }
-        if lon > 60 { return "Himawari_AHI_Band3_Red_Visible_1km" }
+        if lon < -110 { return "GOES-West_ABI_GeoColor" }
+        if lon > 60 { return "Himawari_AHI_Band13_Clean_Infrared" }
         return "GOES-East_ABI_GeoColor"
     }
 
@@ -32,7 +35,7 @@ struct RadarView: View {
                 Text("Rain radar")
                     .font(.headline)
                 Spacer()
-                Text("RainViewer")
+                Link("RainViewer", destination: URL(string: "https://www.rainviewer.com")!)
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
@@ -55,7 +58,7 @@ struct RadarView: View {
                     Spacer()
                 }
                 if showSatellite {
-                    Text("Satellite cloud imagery: NASA GIBS, latest available")
+                    Text("Satellite: NASA GIBS (EOSDIS), latest available")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -65,7 +68,7 @@ struct RadarView: View {
             .onChange(of: showRain) { if !showRain && !showSatellite { showRain = true } }
             .onChange(of: showSatellite) { if !showRain && !showSatellite { showRain = true } }
 
-            if let maps, !maps.frames.isEmpty {
+            if let maps {
                 RadarMapView(
                     host: maps.host,
                     frame: maps.frames.isEmpty ? nil : maps.frames[min(frameIndex, maps.frames.count - 1)],
@@ -85,12 +88,14 @@ struct RadarView: View {
                         Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                     }
                     .buttonStyle(.glass)
+                    .disabled(!showRain || maps.frames.count < 2)
                     .help(isPlaying ? "Pause" : "Play")
                     .accessibilityLabel(isPlaying ? "Pause radar animation" : "Play radar animation")
                     Slider(value: Binding(
                         get: { Double(frameIndex) },
                         set: { frameIndex = Int($0) }
-                    ), in: 0...Double(max(maps.frames.count - 1, 1)), step: 1)
+                    ), in: 0...Double(max(maps.frames.count - 1, 0)), step: 1)
+                    .disabled(!showRain || maps.frames.count < 2)
                     Text(frameDate(maps))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -98,8 +103,15 @@ struct RadarView: View {
                 }
                 .padding(.horizontal, 14)
             } else if loadFailed {
-                ContentUnavailableView("Radar unavailable", systemImage: "cloud.slash", description: Text("RainViewer frames could not be loaded."))
-                    .frame(height: 120)
+                VStack(spacing: 8) {
+                    ContentUnavailableView("Radar unavailable", systemImage: "cloud.slash", description: Text("RainViewer frames could not be loaded."))
+                    Button("Retry") {
+                        loadFailed = false
+                        Task { await load(force: true) }
+                    }
+                    .buttonStyle(.glass)
+                }
+                .frame(height: 170)
             } else {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -112,22 +124,56 @@ struct RadarView: View {
         }
         .padding(.vertical, 4)
         .task { await load() }
+        .onAppear {
+            Task { await load(refreshIfStale: true) }
+        }
         .onDisappear { stopPlay() }
     }
 
     private func frameDate(_ maps: RadarMaps) -> String {
-        guard !maps.frames.isEmpty else { return "" }
+        guard showRain, !maps.frames.isEmpty else { return "Latest" }
         let frame = maps.frames[min(frameIndex, maps.frames.count - 1)]
-        return Date(timeIntervalSince1970: TimeInterval(frame.time)).formatted(date: .omitted, time: .shortened)
+        let formatter = DateFormatter()
+        formatter.dateFormat = "h:mm a"
+        formatter.timeZone = TimeZone(secondsFromGMT: WeatherData.shared.utcOffset) ?? .gmt
+        return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(frame.time)))
     }
 
-    private func load() async {
+    private func load(force: Bool = false, refreshIfStale: Bool = false) async {
+        if maps != nil, let lastLoadedAt {
+            let age = Date.now.timeIntervalSince(lastLoadedAt)
+            if !force && age < 240 { return }
+            if refreshIfStale && age > 240 {
+                // fall through and reload
+            } else if !force && refreshIfStale {
+                return
+            }
+        }
         do {
-            maps = try await WeatherAPI.radarMaps()
-            frameIndex = max(maps!.frames.count - 1, 0)
+            let loaded = try await WeatherAPI.radarMaps()
+            maps = loaded
+            lastLoadedAt = Date()
+            loadFailed = loaded.frames.isEmpty
+            frameIndex = max(loaded.frames.count - 1, 0)
+            await prefetchCenterTiles(loaded)
         } catch {
-            maps = nil
-            loadFailed = true
+            if maps == nil { loadFailed = true }
+        }
+    }
+
+    private func prefetchCenterTiles(_ maps: RadarMaps) async {
+        let lat = WeatherData.shared.latitude
+        let lon = WeatherData.shared.longitude
+        let z = 7
+        let n = Double(1 << z)
+        let x = Int(floor((lon + 180) / 360 * n))
+        let latRad = lat * .pi / 180
+        let y = Int(floor((1 - log(tan(latRad) + 1 / cos(latRad)) / .pi) / 2 * n))
+        let urls = maps.frames.map { URL(string: "\(maps.host)\($0.path)/256/\(z)/\(x)/\(y)/2/1_1.png") }.compactMap { $0 }
+        await withTaskGroup(of: Void.self) { group in
+            for url in urls {
+                group.addTask { _ = try? await URLSession.shared.data(from: url) }
+            }
         }
     }
 
@@ -136,7 +182,7 @@ struct RadarView: View {
     }
 
     private func startPlay() {
-        guard let maps, maps.frames.count > 1 else { return }
+        guard let maps, maps.frames.count > 1, showRain else { return }
         isPlaying = true
         playTask = Task {
             while !Task.isCancelled {
@@ -172,57 +218,104 @@ private struct RadarMapView: NSViewRepresentable {
         map.isPitchEnabled = false
         map.showsTraffic = false
         map.showsBuildings = false
-        let center = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-        map.setRegion(MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span)), animated: false)
-        let annotation = MKPointAnnotation()
-        annotation.coordinate = center
-        map.addAnnotation(annotation)
         let c = context.coordinator
-        c.rainOverlay.host = host
-        c.rainOverlay.path = frame?.path ?? ""
-        c.satelliteOverlay.layer = satelliteLayer
+        c.annotation.coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        map.addAnnotation(c.annotation)
+        c.rainOverlay = RadarTileOverlay(host: host, path: frame?.path ?? "")
+        c.rainPath = frame?.path
+        c.rainHost = host
+        c.satelliteOverlay = GIBSTileOverlay(layer: satelliteLayer)
+        c.satelliteLayerName = satelliteLayer
         c.lastShowRain = showRain
         c.lastShowSatellite = showSatellite
-        if showSatellite { map.addOverlay(c.satelliteOverlay, level: .aboveRoads) }
-        if showRain { map.addOverlay(c.rainOverlay, level: .aboveRoads) }
+        if showSatellite, let overlay = c.satelliteOverlay { map.addOverlay(overlay, level: .aboveRoads) }
+        if showRain, let overlay = c.rainOverlay { map.addOverlay(overlay, level: .aboveRoads) }
+        applyRegion(to: map, context: context)
         return map
     }
 
     func updateNSView(_ map: MKMapView, context: Context) {
         let c = context.coordinator
-        c.rainOverlay.path = frame?.path ?? ""
-        c.satelliteOverlay.layer = satelliteLayer
-        if c.lastShowRain != showRain || c.lastShowSatellite != showSatellite {
-            map.removeOverlays(map.overlays.filter { $0 is MKTileOverlay })
-            if showSatellite { map.addOverlay(c.satelliteOverlay, level: .aboveRoads) }
-            if showRain { map.addOverlay(c.rainOverlay, level: .aboveRoads) }
-            c.lastShowRain = showRain
-            c.lastShowSatellite = showSatellite
-        }
         let center = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-        let spanChanged = abs(map.region.span.latitudeDelta - span) > 0.01
-        if map.centerCoordinate.latitude != latitude || map.centerCoordinate.longitude != longitude || spanChanged {
-            map.setRegion(MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span)), animated: false)
+        c.annotation.coordinate = center
+
+        if c.rainPath != frame?.path || c.rainHost != host {
+            if let old = c.rainOverlay { map.removeOverlay(old) }
+            let overlay = RadarTileOverlay(host: host, path: frame?.path ?? "")
+            c.rainOverlay = overlay
+            c.rainPath = frame?.path
+            c.rainHost = host
+            if showRain { map.addOverlay(overlay, level: .aboveRoads) }
         }
+
+        if c.satelliteLayerName != satelliteLayer {
+            if let old = c.satelliteOverlay { map.removeOverlay(old) }
+            let overlay = GIBSTileOverlay(layer: satelliteLayer)
+            c.satelliteOverlay = overlay
+            c.satelliteLayerName = satelliteLayer
+            if showSatellite { map.addOverlay(overlay, level: .aboveRoads) }
+            if showRain, let rain = c.rainOverlay {
+                map.removeOverlay(rain)
+                map.addOverlay(rain, level: .aboveRoads)
+            }
+        }
+
+        if c.lastShowRain != showRain {
+            if showRain, let overlay = c.rainOverlay { map.addOverlay(overlay, level: .aboveRoads) }
+            else if let overlay = c.rainOverlay { map.removeOverlay(overlay) }
+            c.lastShowRain = showRain
+        }
+        if c.lastShowSatellite != showSatellite {
+            if showSatellite, let overlay = c.satelliteOverlay { map.addOverlay(overlay, level: .aboveRoads) }
+            else if let overlay = c.satelliteOverlay { map.removeOverlay(overlay) }
+            c.lastShowSatellite = showSatellite
+            if showSatellite, showRain, let rain = c.rainOverlay {
+                map.removeOverlay(rain)
+                map.addOverlay(rain, level: .aboveRoads)
+            }
+        }
+
+        applyRegion(to: map, context: context)
+    }
+
+    private func applyRegion(to map: MKMapView, context: Context) {
+        let region = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+            span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span)
+        )
+        let c = context.coordinator
+        if let current = c.requestedRegion,
+           abs(current.center.latitude - region.center.latitude) < 0.0001,
+           abs(current.center.longitude - region.center.longitude) < 0.0001,
+           abs(current.span.latitudeDelta - region.span.latitudeDelta) < 0.01 {
+            return
+        }
+        c.requestedRegion = region
+        map.setRegion(region, animated: false)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     final class Coordinator {
-        let rainOverlay = RadarTileOverlay(style: "/2/1_1.png")
-        let satelliteOverlay = GIBSTileOverlay()
+        let annotation = MKPointAnnotation()
+        var rainOverlay: RadarTileOverlay?
+        var rainPath: String?
+        var rainHost: String?
+        var satelliteOverlay: GIBSTileOverlay?
+        var satelliteLayerName: String?
         var lastShowRain = true
         var lastShowSatellite = false
+        var requestedRegion: MKCoordinateRegion?
     }
 }
 
 private final class RadarTileOverlay: MKTileOverlay {
-    var host = "https://tilecache.rainviewer.com"
-    var path = ""
-    var style: String
+    let host: String
+    let path: String
 
-    init(style: String) {
-        self.style = style
+    init(host: String, path: String) {
+        self.host = host
+        self.path = path
         super.init(urlTemplate: nil)
         tileSize = CGSize(width: 256, height: 256)
         minimumZ = 0
@@ -231,23 +324,90 @@ private final class RadarTileOverlay: MKTileOverlay {
     }
 
     override func url(forTilePath tile: MKTileOverlayPath) -> URL {
-        URL(string: "\(host)\(path)/256/\(tile.z)/\(tile.x)/\(tile.y)\(style)")!
+        URL(string: "\(host)\(path)/256/\(tile.z)/\(tile.x)/\(tile.y)/2/1_1.png")
+            ?? URL(string: "https://tilecache.rainviewer.com")!
+    }
+
+    override func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) {
+        let shift = max(0, path.z - 7)
+        let z = path.z - shift
+        let x = path.x >> shift
+        let y = path.y >> shift
+        guard let url = URL(string: "\(host)\(path)/256/\(z)/\(x)/\(y)/2/1_1.png") else {
+            result(nil, URLError(.badURL))
+            return
+        }
+        URLSession.shared.dataTask(with: url) { data, _, error in
+            guard let data, error == nil else {
+                result(nil, error)
+                return
+            }
+            if shift == 0 {
+                result(data, nil)
+            } else {
+                result(GIBSTileOverlay.croppedPNG(data, path: path, shift: shift), nil)
+            }
+        }.resume()
     }
 }
 
-
 private final class GIBSTileOverlay: MKTileOverlay {
-    var layer = "GOES-East_ABI_GeoColor"
+    let layer: String
+    let matrixSet: String
+    let maxNativeZ: Int
 
-    override init(urlTemplate: String? = nil) {
+    init(layer: String) {
+        self.layer = layer
+        if layer.contains("Band13") {
+            matrixSet = "GoogleMapsCompatible_Level6"
+            maxNativeZ = 6
+        } else {
+            matrixSet = "GoogleMapsCompatible_Level7"
+            maxNativeZ = 7
+        }
         super.init(urlTemplate: nil)
         tileSize = CGSize(width: 256, height: 256)
         minimumZ = 0
-        maximumZ = 7
+        maximumZ = 12
         canReplaceMapContent = false
     }
 
-    override func url(forTilePath tile: MKTileOverlayPath) -> URL {
-        URL(string: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/\(layer)/default/GoogleMapsCompatible_Level7/\(tile.z)/\(tile.y)/\(tile.x).png")!
+    override func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) {
+        let shift = max(0, path.z - maxNativeZ)
+        let z = path.z - shift
+        let x = path.x >> shift
+        let y = path.y >> shift
+        guard let url = URL(string: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/\(layer)/default/\(matrixSet)/\(z)/\(y)/\(x).png") else {
+            result(nil, URLError(.badURL))
+            return
+        }
+        URLSession.shared.dataTask(with: url) { data, _, error in
+            guard let data, error == nil else {
+                result(nil, error)
+                return
+            }
+            if shift == 0 {
+                result(data, nil)
+            } else {
+                result(Self.croppedPNG(data, path: path, shift: shift), nil)
+            }
+        }.resume()
+    }
+
+    static func croppedPNG(_ data: Data, path: MKTileOverlayPath, shift: Int) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        let cells = 1 << shift
+        let cell = image.width / cells
+        guard cell > 0 else { return nil }
+        let subX = (path.x % cells) * cell
+        let subY = (path.y % cells) * cell
+        guard let cropped = image.cropping(to: CGRect(x: subX, y: subY, width: cell, height: cell)) else { return nil }
+        let out = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(out, UTType.png.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, cropped, nil)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return out as Data
     }
 }
+

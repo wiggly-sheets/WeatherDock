@@ -75,12 +75,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let defaults = UserDefaults.standard
         var type = defaults.string(forKey: "menuBarIconType")
         var colour = defaults.string(forKey: "menuBarIconColor")
-        if type == nil {
+        if type == nil || colour == nil {
+            let legacyType: String
+            let legacyColour: String
             switch defaults.string(forKey: "menuBarIconStyle") {
-            case "color": type = "filled"; colour = "color"
-            case "nerd": type = "nerd"; colour = "mono"
-            default: type = "sf"; colour = "mono"
+            case "color": legacyType = "filled"; legacyColour = "color"
+            case "nerd": legacyType = "nerd"; legacyColour = "mono"
+            default: legacyType = "sf"; legacyColour = "mono"
             }
+            if type == nil { type = legacyType }
+            if colour == nil { colour = legacyColour }
         }
         let isColour = colour == "color"
         let config = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
