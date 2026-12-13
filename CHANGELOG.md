@@ -6,6 +6,8 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-13
+
 ### Fixed
 
 - Multiple chart metrics selected at once no longer overflow the popover: the chart is constrained to popover width and multi-series mode draws lines only instead of stacked areas.
