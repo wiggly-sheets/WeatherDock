@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="WeatherDock/Assets.xcassets/AppIcon.appiconset/Icon-full-1024.png" width="128" alt="WeatherDock app icon" />
+  <img src="docs/icon-512.png" width="128" alt="WeatherDock app icon" />
 
   <h1>WeatherDock</h1>
 

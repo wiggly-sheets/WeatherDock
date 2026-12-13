@@ -6,6 +6,21 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+### Added
+
+- Radar zoom presets (Local, Regional, Wide) and a satellite cloud layer from NASA GIBS that can run alongside the animated rain layer.
+- Full day view: clicking a day in the 7-day forecast opens that day at full detail with stat tiles, its own hourly chart and an hourly breakdown.
+- Deleting saved locations from the location dropdown, including Remove All with automatic fallback to My Location.
+- Multi-select chart metrics: tap several chips to overlay series on one chart, or one chip to show only that series.
+- Icon Composer app icon with Liquid Glass looks (Default, Dark, Tinted, Clear) on an indigo gradient.
+
+### Changed
+
+- Radar correctness overhaul: frames repaint on animation steps, tiles clamp and crop beyond native zoom instead of blanking, frames refresh when stale, satellite uses the correct GIBS matrix set per layer.
+- Clicking outside the popover now closes it.
+- Icon type and icon colour are independent settings; SF colour mode uses an overridden palette (slate-blue clouds instead of white) and Nerd Font glyphs tint by condition.
+
+
 ## [3.0.0] - 2026-12-13
 
 ### Added
