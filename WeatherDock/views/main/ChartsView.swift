@@ -81,7 +81,7 @@ struct ChartsView: View {
                     .frame(height: 120)
             } else {
                 chart(for: data, metrics: metrics)
-                    .frame(height: 150)
+                    .frame(maxWidth: .infinity, minHeight: 150, maxHeight: 150)
                     .padding(.horizontal, 48)
                 if metrics.count > 1 {
                     Text("Series scaled to own range — tap chart for exact values")
@@ -117,6 +117,7 @@ struct ChartsView: View {
             if hourlyOverride == nil { dailyRangeChart() }
         }
         .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
 
@@ -170,21 +171,20 @@ struct ChartsView: View {
             ForEach(metrics) { metric in
                 ForEach(data) { hour in
                     let color = metricColor(metric)
-                    switch metric {
-                    case .precipitation:
-                        BarMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, metric, ranges: ranges)))
-                            .foregroundStyle(color.opacity(0.75))
+                    let value = normalizedValue(hour, metric, ranges: ranges)
+                    if metric == .precipitation {
+                        BarMark(x: .value("Time", hour.date), y: .value("Value", value))
+                            .foregroundStyle(color.opacity(0.55))
                             .cornerRadius(2)
-                    case .temperature:
-                        AreaMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, metric, ranges: ranges)))
+                    } else if metrics.count == 1 {
+                        AreaMark(x: .value("Time", hour.date), y: .value("Value", value))
                             .foregroundStyle(color.opacity(0.18))
-                        LineMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, metric, ranges: ranges)))
+                        LineMark(x: .value("Time", hour.date), y: .value("Value", value))
                             .foregroundStyle(color)
-                    default:
-                        AreaMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, metric, ranges: ranges)))
-                            .foregroundStyle(color.opacity(0.15))
-                        LineMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, metric, ranges: ranges)))
+                    } else {
+                        LineMark(x: .value("Time", hour.date), y: .value("Value", value))
                             .foregroundStyle(color)
+                            .lineStyle(StrokeStyle(lineWidth: 2))
                     }
                 }
             }
