@@ -60,7 +60,7 @@ The chart scrolls sideways through all 48 hours. Hover or click to inspect any h
 
 ### Rain radar
 
-Animated RainViewer radar frames with play/pause and a frame slider, centred on your location or city.
+Animated RainViewer radar with play/pause, frame slider, Local/Regional/Wide zoom presets and an optional satellite (cloud) layer that can run alongside the rain layer.
 
 ### 7-day forecast
 
@@ -107,6 +107,24 @@ Settings → **Appearance**:
 - Xcode 26 or later to build
 
 ---
+
+## Install with Homebrew
+
+```bash
+brew tap wiggly-sheets/homebrew-tap
+brew trust wiggly-sheets/homebrew-tap
+brew install --cask weatherdock
+```
+
+WeatherDock is ad-hoc signed and not notarized. If macOS blocks the first launch, right-click the app and choose Open, or run `xattr -dr com.apple.quarantine /Applications/WeatherDock.app` for apps from sources you trust.
+
+## Updating
+
+```bash
+brew upgrade --cask weatherdock
+```
+
+Releases are published by tagging `vX.Y.Z` (see `make release` in the Makefile). The tap picks up each new release automatically.
 
 ## Build from source
 
