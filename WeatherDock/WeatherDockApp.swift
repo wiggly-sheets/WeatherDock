@@ -12,10 +12,11 @@ struct WeatherDockApp: App {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     static var statusItem: NSStatusItem?
     var menu: NSMenu!
     var popOver = NSPopover()
+    var clickMonitors: [Any] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if UserDefaults.standard.double(forKey: "popoverWidth") == 460 {
@@ -34,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupMainView() {
         popOver.behavior = .transient
+        popOver.delegate = self
         popOver.animates = true
         popOver.contentSize = NSSize(width: width(), height: popoverHeight())
         let hosting = NSHostingView(rootView: MainView())
@@ -70,22 +72,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private static func menuButtonImage(weather: CurrentWeatherData) -> NSImage? {
-        let style = UserDefaults.standard.string(forKey: "menuBarIconStyle") ?? DefaultSettings.menuBarIconStyle
+        let defaults = UserDefaults.standard
+        var type = defaults.string(forKey: "menuBarIconType")
+        var colour = defaults.string(forKey: "menuBarIconColor")
+        if type == nil {
+            switch defaults.string(forKey: "menuBarIconStyle") {
+            case "color": type = "filled"; colour = "color"
+            case "nerd": type = "nerd"; colour = "mono"
+            default: type = "sf"; colour = "mono"
+            }
+        }
+        let isColour = colour == "color"
         let config = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
-        switch style {
-        case "color":
-            let filled = Utils.filledIcon(code: weather.weatherCode, isDay: weather.isDay)
-            let base = NSImage(systemSymbolName: filled, accessibilityDescription: nil)
-                ?? NSImage(systemSymbolName: weather.icon, accessibilityDescription: nil)
+        if type == "nerd" {
+            let fill: NSColor? = isColour ? Utils.nerdSymbolColor(code: weather.weatherCode) : nil
+            if let image = Utils.nerdImage(code: weather.weatherCode, isDay: weather.isDay, fillColor: fill) { return image }
+        }
+        let name: String
+        switch type {
+        case "filled": name = Utils.filledIcon(code: weather.weatherCode, isDay: weather.isDay)
+        default: name = weather.icon
+        }
+        let base = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+            ?? NSImage(systemSymbolName: weather.icon, accessibilityDescription: nil)
+        if isColour {
             let image = base?.withSymbolConfiguration(config.applying(NSImage.SymbolConfiguration.preferringMulticolor()))
             image?.isTemplate = false
             return image
-        case "nerd":
-            if let image = Utils.nerdImage(code: weather.weatherCode, isDay: weather.isDay) { return image }
-            return NSImage(systemSymbolName: weather.icon, accessibilityDescription: nil)?.withSymbolConfiguration(config)
-        default:
-            return NSImage(systemSymbolName: weather.icon, accessibilityDescription: nil)?.withSymbolConfiguration(config)
         }
+        let image = base?.withSymbolConfiguration(config)
+        image?.isTemplate = true
+        return image
     }
 
     private static func configureMenuButton(button: NSStatusBarButton, title: String, weather: CurrentWeatherData) {
@@ -153,10 +170,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 popOver.contentSize = NSSize(width: width(), height: popoverHeight())
                 popOver.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
                 popOver.contentViewController?.view.window?.makeKey()
+                installOutsideClickMonitors()
                 Task { @MainActor in WeatherData.shared.getAllData() }
                 DispatchQueue.main.async { NSApp.keyWindow?.makeFirstResponder(nil) }
             }
         }
+    }
+
+    private func installOutsideClickMonitors() {
+        for monitor in clickMonitors { NSEvent.removeMonitor(monitor) }
+        clickMonitors = []
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            self?.popOver.performClose(nil)
+        }) { clickMonitors.append(global) }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
+            guard let self else { return event }
+            if let window = popOver.contentViewController?.view.window, event.window === window { return event }
+            popOver.performClose(nil)
+            return event
+        }) { clickMonitors.append(local) }
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        for monitor in clickMonitors { NSEvent.removeMonitor(monitor) }
+        clickMonitors = []
     }
 
     @objc func refresh() { Task { @MainActor in WeatherData.shared.refreshCurrentWeatherData() } }

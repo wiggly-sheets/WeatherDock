@@ -3,7 +3,8 @@ import SwiftUI
 struct AppearanceSettingsView: View {
     @AppStorage("showTemperature") private var showTemperature = DefaultSettings.showTemperature
     @AppStorage("showTempUnit") private var showTempUnit = DefaultSettings.showTempUnit
-    @AppStorage("menuBarIconStyle") private var menuBarIconStyle = DefaultSettings.menuBarIconStyle
+    @AppStorage("menuBarIconType") private var menuBarIconType = DefaultSettings.menuBarIconType
+    @AppStorage("menuBarIconColor") private var menuBarIconColor = DefaultSettings.menuBarIconColor
     @AppStorage("showDescription") private var showDescription = DefaultSettings.showDescription
     @AppStorage("showCityName") private var showCityName = DefaultSettings.showCityName
     @AppStorage("showFeelsLike") private var showFeelsLike = DefaultSettings.showFeelsLike
@@ -22,10 +23,14 @@ struct AppearanceSettingsView: View {
     var body: some View {
         Form {
             Section("Menu bar button") {
-                Picker("Icon style", selection: $menuBarIconStyle) {
+                Picker("Icon type", selection: $menuBarIconType) {
                     Text("SF Symbols").tag("sf")
                     Text("Nerd Font").tag("nerd")
-                    Text("Filled colour").tag("color")
+                    Text("Filled").tag("filled")
+                }
+                Picker("Icon colour", selection: $menuBarIconColor) {
+                    Text("Monochrome").tag("mono")
+                    Text("Colour").tag("color")
                 }
                 Toggle("Temperature", isOn: $showTemperature)
                 Toggle("Temperature unit", isOn: $showTempUnit)
@@ -71,7 +76,8 @@ struct AppearanceSettingsView: View {
         .formStyle(.grouped)
         .controlSize(.mini)
         .padding()
-        .onChange(of: menuBarIconStyle) { WeatherData.shared.refreshView() }
+        .onChange(of: menuBarIconType) { WeatherData.shared.refreshView() }
+        .onChange(of: menuBarIconColor) { WeatherData.shared.refreshView() }
         .onChange(of: showTemperature) { WeatherData.shared.refreshView() }
         .onChange(of: showTempUnit) { WeatherData.shared.refreshView() }
         .onChange(of: showDescription) { WeatherData.shared.refreshView() }

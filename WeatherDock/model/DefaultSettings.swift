@@ -7,7 +7,8 @@ struct DefaultSettings {
     static let getDataBy = GetDataBy.location.rawValue
     static let showTemperature = true
     static let showTempUnit = true
-    static let menuBarIconStyle = "sf"
+    static let menuBarIconType = "sf"
+    static let menuBarIconColor = "mono"
     static let showDescription = false
     static let showCityName = false
     static let showFeelsLike = false
@@ -33,7 +34,8 @@ struct DefaultSettings {
             "getDataBy": getDataBy,
             "showTemperature": showTemperature,
             "showTempUnit": showTempUnit,
-            "menuBarIconStyle": menuBarIconStyle,
+            "menuBarIconType": menuBarIconType,
+            "menuBarIconColor": menuBarIconColor,
             "showDescription": showDescription,
             "showCityName": showCityName,
             "showFeelsLike": showFeelsLike,

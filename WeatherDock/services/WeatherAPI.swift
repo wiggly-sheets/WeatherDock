@@ -22,7 +22,6 @@ struct RadarFrame: Identifiable {
 struct RadarMaps {
     var host: String
     var frames: [RadarFrame]
-    var satelliteFrames: [RadarFrame]
 }
 
 struct ForecastBundle {
@@ -180,8 +179,7 @@ enum WeatherAPI {
         let url = URL(string: "https://api.rainviewer.com/public/weather-maps.json")!
         let r: RainViewerResponse = try await get(url)
         let frames = (r.radar?.past ?? []).map { RadarFrame(time: $0.time, path: $0.path) }
-        let satellite = (r.satellite?.infrared ?? []).map { RadarFrame(time: $0.time, path: $0.path) }
-        return RadarMaps(host: r.host, frames: frames, satelliteFrames: satellite)
+        return RadarMaps(host: r.host, frames: frames)
     }
 }
 
@@ -264,9 +262,7 @@ private struct CAMSResponse: Decodable {
 private struct RainViewerResponse: Decodable {
     var host: String
     var radar: Radar?
-    var satellite: Satellite?
     struct Radar: Decodable { var past: [Frame]? }
-    struct Satellite: Decodable { var infrared: [Frame]? }
     struct Frame: Decodable { var time: Int; var path: String }
 }
 

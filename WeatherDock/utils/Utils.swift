@@ -176,7 +176,17 @@ struct Utils {
 
     private static var loggedNerdFailure = false
 
-    static func nerdImage(code: Int, isDay: Bool) -> NSImage? {
+    static func nerdSymbolColor(code: Int) -> NSColor {
+        switch code {
+        case 0, 1: return .systemOrange
+        case 51, 53, 55, 56, 57, 61, 63, 65, 80, 81, 82: return .systemBlue
+        case 66, 67, 71, 73, 75, 77, 85, 86: return .systemCyan
+        case 95, 96, 99: return .systemPurple
+        default: return .systemGray
+        }
+    }
+
+    static func nerdImage(code: Int, isDay: Bool, fillColor: NSColor? = nil) -> NSImage? {
         guard let url = Bundle.main.url(forResource: "SymbolsNerdFont-Regular", withExtension: "ttf"),
               let provider = CGDataProvider(url: url as CFURL),
               let cgFont = CGFont(provider) else {
@@ -193,12 +203,12 @@ struct Utils {
         let image = NSImage(size: size)
         image.lockFocus()
         if let ctx = NSGraphicsContext.current?.cgContext {
-            ctx.setFillColor(NSColor.black.cgColor)
+            ctx.setFillColor((fillColor ?? .black).cgColor)
             ctx.textPosition = CGPoint(x: -bounds.origin.x, y: -bounds.origin.y)
             CTLineDraw(line, ctx)
         }
         image.unlockFocus()
-        image.isTemplate = true
+        image.isTemplate = fillColor == nil
         return image
     }
 }

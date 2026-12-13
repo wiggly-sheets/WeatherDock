@@ -11,6 +11,13 @@ struct RadarView: View {
     @State private var loadFailed = false
     @State private var playTask: Task<Void, Never>?
 
+    private var satelliteLayer: String {
+        let lon = WeatherData.shared.longitude
+        if lon < -130 { return "GOES-West_ABI_GeoColor" }
+        if lon > 60 { return "Himawari_AHI_Band3_Red_Visible_1km" }
+        return "GOES-East_ABI_GeoColor"
+    }
+
     private var span: Double {
         switch radarZoom {
         case "local": return 1.2
@@ -47,17 +54,22 @@ struct RadarView: View {
                         .controlSize(.mini)
                     Spacer()
                 }
+                if showSatellite {
+                    Text("Satellite cloud imagery: NASA GIBS, latest available")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
             .font(.caption)
             .padding(.horizontal, 14)
             .onChange(of: showRain) { if !showRain && !showSatellite { showRain = true } }
             .onChange(of: showSatellite) { if !showRain && !showSatellite { showRain = true } }
 
-            if let maps, !maps.frames.isEmpty || !maps.satelliteFrames.isEmpty {
+            if let maps, !maps.frames.isEmpty {
                 RadarMapView(
                     host: maps.host,
                     frame: maps.frames.isEmpty ? nil : maps.frames[min(frameIndex, maps.frames.count - 1)],
-                    satelliteFrame: maps.satelliteFrames.isEmpty ? nil : maps.satelliteFrames[min(frameIndex, maps.satelliteFrames.count - 1)],
+                    satelliteLayer: satelliteLayer,
                     showRain: showRain,
                     showSatellite: showSatellite,
                     span: span,
@@ -78,7 +90,7 @@ struct RadarView: View {
                     Slider(value: Binding(
                         get: { Double(frameIndex) },
                         set: { frameIndex = Int($0) }
-                    ), in: 0...Double(max(frameCount(maps) - 1, 1)), step: 1)
+                    ), in: 0...Double(max(maps.frames.count - 1, 1)), step: 1)
                     Text(frameDate(maps))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -103,21 +115,16 @@ struct RadarView: View {
         .onDisappear { stopPlay() }
     }
 
-    private func frameCount(_ maps: RadarMaps) -> Int {
-        max(maps.frames.count, maps.satelliteFrames.count, 1)
-    }
-
     private func frameDate(_ maps: RadarMaps) -> String {
-        let source = maps.frames.isEmpty ? maps.satelliteFrames : maps.frames
-        guard !source.isEmpty else { return "" }
-        let frame = source[min(frameIndex, source.count - 1)]
+        guard !maps.frames.isEmpty else { return "" }
+        let frame = maps.frames[min(frameIndex, maps.frames.count - 1)]
         return Date(timeIntervalSince1970: TimeInterval(frame.time)).formatted(date: .omitted, time: .shortened)
     }
 
     private func load() async {
         do {
             maps = try await WeatherAPI.radarMaps()
-            frameIndex = max(frameCount(maps!) - 1, 0)
+            frameIndex = max(maps!.frames.count - 1, 0)
         } catch {
             maps = nil
             loadFailed = true
@@ -129,13 +136,13 @@ struct RadarView: View {
     }
 
     private func startPlay() {
-        guard let maps, frameCount(maps) > 1 else { return }
+        guard let maps, maps.frames.count > 1 else { return }
         isPlaying = true
         playTask = Task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(800))
                 if Task.isCancelled { break }
-                frameIndex = (frameIndex + 1) % frameCount(maps)
+                frameIndex = (frameIndex + 1) % maps.frames.count
             }
         }
     }
@@ -150,7 +157,7 @@ struct RadarView: View {
 private struct RadarMapView: NSViewRepresentable {
     var host: String
     var frame: RadarFrame?
-    var satelliteFrame: RadarFrame?
+    var satelliteLayer: String
     var showRain: Bool
     var showSatellite: Bool
     var span: Double
@@ -173,8 +180,7 @@ private struct RadarMapView: NSViewRepresentable {
         let c = context.coordinator
         c.rainOverlay.host = host
         c.rainOverlay.path = frame?.path ?? ""
-        c.satelliteOverlay.host = host
-        c.satelliteOverlay.path = satelliteFrame?.path ?? ""
+        c.satelliteOverlay.layer = satelliteLayer
         c.lastShowRain = showRain
         c.lastShowSatellite = showSatellite
         if showSatellite { map.addOverlay(c.satelliteOverlay, level: .aboveRoads) }
@@ -185,7 +191,7 @@ private struct RadarMapView: NSViewRepresentable {
     func updateNSView(_ map: MKMapView, context: Context) {
         let c = context.coordinator
         c.rainOverlay.path = frame?.path ?? ""
-        c.satelliteOverlay.path = satelliteFrame?.path ?? ""
+        c.satelliteOverlay.layer = satelliteLayer
         if c.lastShowRain != showRain || c.lastShowSatellite != showSatellite {
             map.removeOverlays(map.overlays.filter { $0 is MKTileOverlay })
             if showSatellite { map.addOverlay(c.satelliteOverlay, level: .aboveRoads) }
@@ -204,7 +210,7 @@ private struct RadarMapView: NSViewRepresentable {
 
     final class Coordinator {
         let rainOverlay = RadarTileOverlay(style: "/2/1_1.png")
-        let satelliteOverlay = RadarTileOverlay(style: "/0/0_0.png")
+        let satelliteOverlay = GIBSTileOverlay()
         var lastShowRain = true
         var lastShowSatellite = false
     }
@@ -229,3 +235,19 @@ private final class RadarTileOverlay: MKTileOverlay {
     }
 }
 
+
+private final class GIBSTileOverlay: MKTileOverlay {
+    var layer = "GOES-East_ABI_GeoColor"
+
+    override init(urlTemplate: String? = nil) {
+        super.init(urlTemplate: nil)
+        tileSize = CGSize(width: 256, height: 256)
+        minimumZ = 0
+        maximumZ = 7
+        canReplaceMapContent = false
+    }
+
+    override func url(forTilePath tile: MKTileOverlayPath) -> URL {
+        URL(string: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/\(layer)/default/GoogleMapsCompatible_Level7/\(tile.z)/\(tile.y)/\(tile.x).png")!
+    }
+}
