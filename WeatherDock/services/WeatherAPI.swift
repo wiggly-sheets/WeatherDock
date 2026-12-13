@@ -207,6 +207,7 @@ private struct ForecastResponse: Decodable {
     struct HourlyBlock: Decodable {
         var time: [Int]
         var temperature_2m: [Double]?
+        var apparent_temperature: [Double?]?
         var precipitation_probability: [Double?]?
         var precipitation: [Double?]?
         var weather_code: [Int?]?
