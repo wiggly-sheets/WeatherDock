@@ -6,6 +6,8 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-13
+
 ### Added
 
 - Open-Meteo forecast and city geocoding with no API key, on macOS 26 with Liquid Glass controls.
