@@ -130,6 +130,16 @@ struct ChartsView: View {
         return data.min(by: { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) })
     }
 
+    private func axisTickLabel(_ metric: ChartMetric, _ value: Double) -> String {
+        switch metric {
+        case .temperature: return "\(Int(value.rounded()))°"
+        case .precipitation: return "\(Int(value.rounded()))%"
+        case .humidity: return "\(Int(value.rounded()))%"
+        case .wind: return "\(Int(value.rounded())) \(Utils.getSpeedMeasurement())"
+        case .uv: return String(format: "%.1f", value)
+        }
+    }
+
     private func rawValue(_ hour: HourData, _ metric: ChartMetric) -> Double {
         switch metric {
         case .temperature: return Double(Utils.displayTemp(hour.temperatureC))
@@ -190,6 +200,7 @@ struct ChartsView: View {
                         if metric == metrics.last {
                             AxisMarks(values: .stride(by: .hour, count: 6)) { value in
                                 AxisGridLine()
+                                AxisTick()
                                 AxisValueLabel(format: .dateTime.hour())
                             }
                         } else {
@@ -199,8 +210,14 @@ struct ChartsView: View {
                         }
                     }
                     .chartYAxis {
-                        AxisMarks(position: .leading) { _ in
+                        AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
                             AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                            AxisTick()
+                            if let v = value.as(Double.self) {
+                                AxisValueLabel {
+                                    Text(axisTickLabel(metric, v))
+                                }
+                            }
                         }
                     }
                     .font(.caption2)
@@ -272,6 +289,16 @@ struct ChartsView: View {
                     .cornerRadius(3)
                 }
                 .frame(height: 90)
+                .chartYAxis {
+                    AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
+                        AxisGridLine()
+                        AxisTick()
+                        if let v = value.as(Double.self) {
+                            AxisValueLabel { Text("\(Int(v.rounded()))°") }
+                        }
+                    }
+                }
+                .font(.caption2)
                 .padding(.horizontal, 20)
                 .chartXAxis {
                     AxisMarks(values: .stride(by: .day, count: 1)) { value in

@@ -14,6 +14,8 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ### Fixed
 
+- Chart axes now show labelled value ticks (temperature, precipitation, wind, humidity, UV and daily temperatures) so each series reads at a glance.
+
 - Rain radar layer now renders: tile URLs were built from the wrong path value, so every rain tile failed to load. Rain and satellite are now mutually exclusive toggles (satellite is static imagery); in satellite mode the rain timer greys out.
 - Chart selection row always shows temperature alongside the other selected stats, even when the Temperature chip is off.
 - Multiple chart metrics are visually separated into individual cards so series cannot overlap.
