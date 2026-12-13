@@ -1,10 +1,3 @@
-//
-//  DefaultSettings.swift
-//  WeatherDock
-//
-//  Created by Aleksandr Stepanischev on 10/05/2022.
-//
-
 import SwiftUI
 
 struct DefaultSettings {
@@ -13,32 +6,76 @@ struct DefaultSettings {
     static let timeFormat = TimeFormat.twelve.rawValue
     static let getDataBy = GetDataBy.location.rawValue
     static let showTemperature = true
+    static let showTempUnit = true
     static let showDescription = false
     static let showCityName = false
-    static let dataSource = DataSource.unknown.rawValue
+    static let showFeelsLike = false
+    static let showHumidity = false
+    static let showWind = false
+    static let showAQI = false
+    static let refreshIntervalMinutes = 60
+    static let showCharts = true
+    static let showHourly = true
+    static let showDaily = true
+    static let showRadar = true
+    static let showAirQuality = true
+    static let chartMetric = "temperature"
+    static let accent = "blue"
+    static let popoverWidth = 600.0
+    static let waqiToken = ""
+    static let windUnit = "auto"
+
+    static var userDefaults: [String: Any] {
+        [
+            "unitsOfMeasurement": unitsOfMeasurement,
+            "pressureUnit": pressureUnit,
+            "timeFormat": timeFormat,
+            "getDataBy": getDataBy,
+            "showTemperature": showTemperature,
+            "showTempUnit": showTempUnit,
+            "showDescription": showDescription,
+            "showCityName": showCityName,
+            "showFeelsLike": showFeelsLike,
+            "showHumidity": showHumidity,
+            "showWind": showWind,
+            "showAQI": showAQI,
+            "refreshIntervalMinutes": refreshIntervalMinutes,
+            "showCharts": showCharts,
+            "showHourly": showHourly,
+            "showDaily": showDaily,
+            "showRadar": showRadar,
+            "showAirQuality": showAirQuality,
+            "chartMetric": chartMetric,
+            "accent": accent,
+            "popoverWidth": popoverWidth,
+            "waqiToken": waqiToken,
+            "windUnit": windUnit,
+        ]
+    }
 }
 
-enum UnitsOfMeasurement: String, Identifiable{
+enum UnitsOfMeasurement: String, CaseIterable, Identifiable {
     case metric, imperial
-    var id: String { self.rawValue }
+    var id: String { rawValue }
 }
 
-enum PressureUnits: String, Identifiable {
+enum PressureUnits: String, CaseIterable, Identifiable {
     case hPa, mmHg, inHg
-    var id: String { self.rawValue }
+    var id: String { rawValue }
 }
 
-enum TimeFormat: String, Identifiable {
+enum TimeFormat: String, CaseIterable, Identifiable {
     case twelve, twentyfour
-    var id: String { self.rawValue }
+    var id: String { rawValue }
 }
 
 enum GetDataBy: String, Identifiable {
     case location, city
-    var id: String { self.rawValue }
+    var id: String { rawValue }
 }
 
-enum DataSource: String, Identifiable{
-    case unknown, openweather, appleweather
-    var id: String { self.rawValue }
+enum AccentName: String, CaseIterable, Identifiable {
+    case system, blue, teal, orange, purple, pink, indigo
+    var id: String { rawValue }
 }
+

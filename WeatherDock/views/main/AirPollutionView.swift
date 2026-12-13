@@ -1,79 +1,82 @@
-//
-//  AirPollutionView.swift
-//  WeatherDock
-//
-//  Created by Aleksandr Stepanischev on 8/28/22.
-//
-
 import SwiftUI
 
 struct AirPollutionView: View {
-    
-    @StateObject var weatherData: WeatherData = WeatherData.shared
-    @State var isPopover = false
-    
+    @State private var showDetails = false
+
     var body: some View {
-        
-        let airPollution = weatherData.airPollution
-        
-        HStack{
-            Image(systemName: airPollution.aqi_icon).font(Font.system(size: 15, weight: .bold))
-                .help("Air quality")
-            Text(airPollution.aqi_text).font(.headline)
-                .help("Air quality")
-                .padding(.trailing)
-        }.popover(isPresented: self.$isPopover, arrowEdge: .trailing) {
-            AQPopoverView(pollutants: airPollution.pollutants)
+        let aq = WeatherData.shared.airPollution
+        Button { showDetails.toggle() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: aq.aqi_icon)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(aq.aqi > 0 ? "AQI \(aq.aqi) · \(aq.category)" : "Air quality unavailable")
+                        .font(.callout.weight(.medium))
+                    Text(aq.source + (!aq.dominantPollutant.isEmpty ? " · main pollutant \(aq.dominantPollutant)" : ""))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+            }
+            .padding(10)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
         }
-        .onHover { hover in
-            self.isPopover = hover
+        .buttonStyle(.plain)
+        .popover(isPresented: $showDetails, arrowEdge: .bottom) {
+            AQPopoverView()
         }
+        .contextMenu {
+            Button("Show pollutant details", systemImage: "aqi.medium") { showDetails = true }
+        }
+        .padding(.horizontal, 14)
+        .padding(.bottom, 6)
     }
 }
 
 struct AQPopoverView: View {
-    var pollutants: Pollutants
     var body: some View {
-        VStack {
-            Text("Pollutants").font(.title3).bold()
-            Text("μg/m").font(.subheadline).italic() + Text("3").font(.system(size: 7.0)).italic().baselineOffset(5.0)
-            VStack(alignment: .leading){
-                HStack{
-                    CardView(label: "PM2.5", value: pollutants.pm2_5)
-                    CardView(label: "PM10", value: pollutants.pm10)
+        let aq = WeatherData.shared.airPollution
+        let p = aq.pollutants
+        let isWAQI = aq.source == "WAQI"
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(aq.aqi > 0 ? "\(aq.aqi)" : "—")
+                    .font(.system(size: 34, weight: .semibold))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(aq.category).font(.headline)
+                    Text(aq.station.isEmpty ? aq.source : "\(aq.source) · \(aq.station)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                HStack{
-                    CardView(label: "CO", value: pollutants.co)
-                    CardView(label: "O3", value: pollutants.o3)
-                }
-                HStack{
-                    CardView(label: "NO", value: pollutants.no)
-                    CardView(label: "NO2", value: pollutants.no2)
-                }
-                HStack{
-                    CardView(label: "SO2", value: pollutants.so2)
-                    CardView(label: "NH3", value: pollutants.nh3)
-                }
-            }.padding(.top, 1)
-        }.padding()
+            }
+            Text(isWAQI ? "Values are WAQI pollutant sub-indices." : "Values in µg/m³ from Open-Meteo CAMS.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
+                pollutant("PM2.5", p.pm25)
+                pollutant("PM10", p.pm10)
+                pollutant("CO", p.co)
+                pollutant("O₃", p.o3)
+                pollutant("NO₂", p.no2)
+                pollutant("SO₂", p.so2)
+                pollutant("NH₃", p.nh3)
+            }
+        }
+        .padding(16)
+        .frame(width: 360)
     }
-}
 
-struct CardView: View {
-    var label: String
-    var value: String
-    
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(lineWidth: 1)
-
-            VStack {
-                Text(label).font(.headline)
-                Text(value)
-            }.padding(5)
-            .multilineTextAlignment(.center)
-        }.frame(width: 60)
+    private func pollutant(_ name: String, _ value: Double?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name).font(.caption.weight(.semibold))
+            Text(value.map { String(format: "%.1f", $0) } ?? "N/A")
+                .font(.title3.weight(.medium))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(9)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
     }
 }
 

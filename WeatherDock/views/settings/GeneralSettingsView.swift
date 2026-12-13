@@ -1,84 +1,78 @@
-//
-//  GeneralSettingsView.swift
-//  WeatherDock
-//
-//  Created by Aleksandr Stepanischev on 09/05/2022.
-//
-
 import SwiftUI
-import LaunchAtLogin
+import ServiceManagement
 
 struct GeneralSettingsView: View {
     @AppStorage("unitsOfMeasurement") private var unitsOfMeasurement = DefaultSettings.unitsOfMeasurement
+    @AppStorage("windUnit") private var windUnit = DefaultSettings.windUnit
     @AppStorage("pressureUnit") private var pressureUnit = DefaultSettings.pressureUnit
     @AppStorage("timeFormat") private var timeFormat = DefaultSettings.timeFormat
-    @AppStorage("showTemperature") private var showTemperature = DefaultSettings.showTemperature
-    @AppStorage("showDescription") private var showDescription = DefaultSettings.showDescription
-    @AppStorage("showCityName") private var showCityName = DefaultSettings.showCityName
-    @AppStorage("dataSource") private var dataSource = DefaultSettings.dataSource
-    
-    @State private var showGreeting = true
-    
+    @AppStorage("refreshIntervalMinutes") private var refreshIntervalMinutes = DefaultSettings.refreshIntervalMinutes
+    @AppStorage("waqiToken") private var waqiToken = DefaultSettings.waqiToken
+    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+
     var body: some View {
-        VStack {
-            if #available(macOS 13, *){
-                Form {
-                    Picker("Data source", selection: $dataSource) {
-                        Text("Apple Weather").tag(DataSource.appleweather.rawValue)
-                        Text("Open Weather").tag(DataSource.openweather.rawValue)
-                    }
-                    .onChange(of: dataSource) {
-                        tag in LocationManager.shared.getDataByLocation()
-                    }
-                }
-                .padding(.horizontal, 60)
-                .padding(.vertical)
-                Divider()
-            }
-            Form {
-                Picker("Units of measurement", selection: $unitsOfMeasurement) {
+        Form {
+            Section("Units") {
+                Picker("Measurement", selection: $unitsOfMeasurement) {
                     Text("Imperial").tag(UnitsOfMeasurement.imperial.rawValue)
                     Text("Metric").tag(UnitsOfMeasurement.metric.rawValue)
                 }
-                .onChange(of: unitsOfMeasurement) {
-                    tag in WeatherData.shared.getAllData()
+                Picker("Wind", selection: $windUnit) {
+                    Text("Automatic").tag("auto")
+                    Text("km/h").tag("kmh")
+                    Text("m/s").tag("ms")
+                    Text("mph").tag("mph")
                 }
-                Picker("Pressure unit", selection: $pressureUnit) {
-                    Text(PressureUnits.inHg.rawValue).tag(PressureUnits.inHg.rawValue)
-                    Text(PressureUnits.mmHg.rawValue).tag(PressureUnits.mmHg.rawValue)
-                    Text(PressureUnits.hPa.rawValue).tag(PressureUnits.hPa.rawValue)
-                }
-                .onChange(of: pressureUnit) {
-                    tag in WeatherData.shared.refreshView()
+                Picker("Pressure", selection: $pressureUnit) {
+                    ForEach(PressureUnits.allCases) { unit in
+                        Text(unit.rawValue).tag(unit.rawValue)
+                    }
                 }
                 Picker("Time format", selection: $timeFormat) {
-                    Text("12h").tag(TimeFormat.twelve.rawValue)
-                    Text("24h").tag(TimeFormat.twentyfour.rawValue)
-                }
-                .onChange(of: timeFormat) {
-                    tag in WeatherData.shared.refreshView()
+                    Text("12-hour").tag(TimeFormat.twelve.rawValue)
+                    Text("24-hour").tag(TimeFormat.twentyfour.rawValue)
                 }
             }
-            .padding(.horizontal, 60)
-            .padding(.vertical)
-            Divider()
-            Text("Customize menu bar button to show:").padding(.top)
-            Form {
-                Toggle("Temperature", isOn: $showTemperature)
-                    .onChange(of: showTemperature){
-                        tag in WeatherData.shared.refreshView()
-                    }
-                Toggle("Short weather description", isOn: $showDescription)
-                    .onChange(of: showDescription){
-                        tag in WeatherData.shared.refreshView()
-                    }
-                Toggle("City name", isOn: $showCityName)
-                    .onChange(of: showCityName){
-                        tag in WeatherData.shared.refreshView()
-                    }
-            }.padding(.bottom)
-            Divider()
-            LaunchAtLogin.Toggle().padding(.top)
+            .onChange(of: unitsOfMeasurement) { WeatherData.shared.refreshView() }
+            .onChange(of: windUnit) { WeatherData.shared.refreshView() }
+            .onChange(of: pressureUnit) { WeatherData.shared.refreshView() }
+            .onChange(of: timeFormat) { WeatherData.shared.refreshView() }
+
+            Section("Refresh") {
+                Picker("Update every", selection: $refreshIntervalMinutes) {
+                    Text("15 minutes").tag(15)
+                    Text("30 minutes").tag(30)
+                    Text("1 hour").tag(60)
+                    Text("3 hours").tag(180)
+                }
+            }
+            .onChange(of: refreshIntervalMinutes) { WeatherData.shared.rescheduleTimer() }
+
+            Section("Services") {
+                SecureField("WAQI token (optional)", text: $waqiToken)
+                Text("Free token from aqicn.org/data-platform/token. Without a token, air quality uses Open-Meteo CAMS. The demo token always returns Shanghai and is ignored.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Toggle("Launch WeatherDock at login", isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { setLaunchAtLogin(launchAtLogin) }
+            }
+            .onChange(of: waqiToken) {
+                Task { @MainActor in
+                    await WeatherData.shared.load(latitude: WeatherData.shared.latitude, longitude: WeatherData.shared.longitude, cityName: WeatherData.shared.currentWeather.city)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .controlSize(.mini)
+        .padding()
+    }
+
+    private func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            launchAtLogin = SMAppService.mainApp.status == .enabled
         }
     }
 }
+

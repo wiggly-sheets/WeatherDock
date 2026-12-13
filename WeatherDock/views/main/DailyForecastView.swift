@@ -1,120 +1,132 @@
-//
-//  DailyForecastView.swift
-//  WeatherDock
-//
-//  Created by Aleksandr Stepanischev on 07/05/2022.
-//
-
 import SwiftUI
 
 struct DailyForecastView: View {
-    
-    @StateObject var weatherData: WeatherData = WeatherData.shared    
-    @Binding var updater: Bool
-    @State var hoverState = false
-    @State var hoverID = ""
     var body: some View {
-        
-        let dailyForecast = weatherData.dailyForecast
-        
-        HStack(spacing: 25){
-            ForEach(dailyForecast.getDaily()){ data in
-                let dayDate = data.getDayDate(timeone: dailyForecast.timezone)
-                VStack{
-                    Text(dayDate.0.uppercased()).font(.headline)
-                    Text(dayDate.1).font(.caption).padding(.bottom, 5)
-                    Image(systemName: data.getIcon()).font(.title).frame(height: 15)
-                    Text("\(data.temperature)°\(data.getTempUnit())").font(.subheadline).bold().padding(.top, 2)
-                    HStack(spacing: 1) {
-                        Image(systemName: "drop").font(.caption)
-                            .help("Probability of precipitation")
-                        Text("\(data.precipitation)%").font(.caption)
-                            .help("Probability of precipitation")
-                    }
-                }
-                .popover(isPresented: self.makeIsPresented(id: data.id.uuidString), arrowEdge: .bottom) {
-                    DailyDetailsPopoverView(data: data, timezone: dailyForecast.timezone)
-                }
-                .onHover { hover in
-                    self.hoverID = data.id.uuidString
-                    self.hoverState = hover
+        let data = WeatherData.shared.dailyTrimmed()
+        let tz = WeatherData.shared.utcOffset
+        VStack(alignment: .leading, spacing: 6) {
+            Text("7-day forecast")
+                .font(.headline)
+                .padding(.horizontal, 14)
+            VStack(spacing: 2) {
+                ForEach(Array(data.enumerated()), id: \.element.id) { index, day in
+                    DailyRow(day: day, timezone: tz, weekMin: weekMin(data), weekMax: weekMax(data), isToday: index == 0)
                 }
             }
-        }.padding(.vertical)
+            .padding(.horizontal, 10)
+        }
+        .padding(.vertical, 4)
     }
-    
-    func makeIsPresented(id: String) -> Binding<Bool> {
-        return .init(get: {
-            if self.hoverState {
-                return self.hoverID == id
-            } else {
-                return false
+
+    private func weekMin(_ data: [DayData]) -> Double { data.map(\.temperatureMinC).min() ?? 0 }
+    private func weekMax(_ data: [DayData]) -> Double { data.map(\.temperatureMaxC).max() ?? 1 }
+}
+
+private struct DailyRow: View {
+    var day: DayData
+    var timezone: Int
+    var weekMin: Double
+    var weekMax: Double
+    var isToday: Bool
+    @State private var showDetails = false
+
+    var body: some View {
+        let (weekday, monthDay) = day.getDayDate(timezone: timezone)
+        Button { showDetails.toggle() } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(isToday ? "Today" : weekday).font(.callout.weight(.medium))
+                    Text(monthDay).font(.caption2).foregroundStyle(.secondary)
+                }
+                .frame(width: 58, alignment: .leading)
+                Image(systemName: day.icon)
+                    .symbolRenderingMode(.multicolor)
+                    .frame(width: 26)
+                Label("\(day.precipitationProbability)%", systemImage: "drop.fill")
+                    .font(.caption)
+                    .foregroundStyle(day.precipitationProbability > 0 ? Color.blue : .secondary)
+                    .frame(width: 52, alignment: .leading)
+                Text("\(Utils.displayTemp(day.temperatureMinC))°")
+                    .foregroundStyle(.secondary)
+                    .frame(width: 30, alignment: .trailing)
+                TempRangeBar(minC: day.temperatureMinC, maxC: day.temperatureMaxC, weekMin: weekMin, weekMax: weekMax)
+                    .frame(width: 110, height: 6)
+                Text("°\(Utils.displayTemp(day.temperatureMaxC))")
+                    .fontWeight(.medium)
+                    .frame(width: 32, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
             }
-        }, set: { _ in
-        })
+            .padding(.horizontal, 6)
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $showDetails, arrowEdge: .trailing) {
+            DailyDetailsPopover(day: day, timezone: timezone)
+        }
+        .contextMenu {
+            Button("Show details", systemImage: "chevron.right") { showDetails = true }
+        }
     }
 }
 
-struct DailyDetailsPopoverView: View {
-    var data: DayData
-    var timezone: Int
+private struct TempRangeBar: View {
+    var minC: Double
+    var maxC: Double
+    var weekMin: Double
+    var weekMax: Double
+
     var body: some View {
-        VStack{
-            Text(data.getDate()).font(.title2).padding(.bottom, 1)
-            HStack{
-                HStack(alignment: .top){
-                    Image(systemName: data.getIcon()).font(Font.system(size: 40, weight: .bold))
-                    VStack(alignment: .leading) {
-                        Text("\(data.temperature)°\(data.getTempUnit())")
-                            .font(Font.system(size: 30, weight: .bold))
-                            .frame(width: 90)
-                        HStack{
-                            Image(systemName: "moon.stars")
-                            Text("\(data.temperature_night)°\(data.getTempUnit())")
-                        }
-                    }.multilineTextAlignment(.leading)
-                }.padding(.trailing)
-                VStack(alignment: .leading){
-                    Text(data.description).font(.title2)
-                    if data.feels_like != 888 {
-                        Text("FEELS LIKE \(data.feels_like)°\(data.getTempUnit())").font(.footnote)
-                    }
-                }.padding(.trailing).frame(height: 60)
-                VStack (alignment: .leading){
-                    HStack{
-                        Image(systemName: "sunrise").font(Font.system(size: 15))
-                        Text(data.getSunriseFormatted(timezone: timezone))
-                    }.padding(.bottom, 1)
-                    HStack{
-                        Image(systemName: "sunset").font(Font.system(size: 15))
-                        Text(data.getSunsetFormatted(timezone: timezone))
-                    }
-                }
+        GeometryReader { geo in
+            let span = max(weekMax - weekMin, 1)
+            let start = CGFloat((minC - weekMin) / span) * geo.size.width
+            let width = max(CGFloat((maxC - minC) / span) * geo.size.width, 6)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.secondary.opacity(0.18))
+                Capsule()
+                    .fill(LinearGradient(colors: [.blue, .orange], startPoint: .leading, endPoint: .trailing))
+                    .padding(.leading, start)
+                    .frame(width: width)
             }
-            
-            HStack{
-                HStack{
-                    if data.humidity != 888 {
-                        Image(systemName: "humidity").font(Font.system(size: 15, weight: .bold))
-                        Text("\(data.humidity)%").font(.headline)
-                    }
-                }.padding(.trailing)
-                HStack{
-                    Image(systemName: "wind").font(Font.system(size: 15, weight: .bold))
-                    Text("\(data.wind_speed) \(data.getWindUnit())").font(.headline)
-                }.padding(.trailing)
-                HStack{
-                    if data.pressure != 888 {
-                        Image(systemName: "barometer").font(Font.system(size: 15, weight: .bold))
-                        Text(data.getConvertedPressure()).font(.headline)
-                    }
-                }.padding(.trailing)
-                HStack{
-                    Image(systemName: "drop").font(Font.system(size: 15, weight: .bold))
-                    Text("\(data.precipitation)%").font(.headline)
-                }
-            }.padding(.top, 1)
         }
-        .frame(width: 450, height: 160)
     }
 }
+
+private struct DailyDetailsPopover: View {
+    var day: DayData
+    var timezone: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: day.icon).symbolRenderingMode(.multicolor)
+                Text(day.description).font(.headline)
+                Spacer()
+                Text("\(Utils.displayTemp(day.temperatureMinC))° – \(Utils.displayTemp(day.temperatureMaxC))°\(Utils.getTempMeasurement())")
+                    .fontWeight(.semibold)
+            }
+            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
+                row("thermometer.feelslike", "Feels like", "\(Utils.displayTemp(day.apparentMinC))° – \(Utils.displayTemp(day.apparentMaxC))°")
+                row("sunrise", "Sunrise", day.getSunriseFormatted(timezone: timezone))
+                row("sunset", "Sunset", day.getSunsetFormatted(timezone: timezone))
+                row("cloud.rain", "Precipitation", "\(Utils.displayPrecipitation(day.precipitationSumMm)) · \(day.precipitationProbability)% chance")
+                row("wind", "Wind", "max \(Utils.displayWind(day.windMaxKmh)) · gusts \(Utils.displayWind(day.windGustsKmh))")
+                row("sun.max", "UV index", "max \(String(format: "%.1f", day.uvMax))")
+                row("gauge.medium", "Pressure", Utils.getPressureValueUnit(hPa: day.pressureHpa))
+            }
+            .font(.callout)
+        }
+        .padding(16)
+        .frame(width: 340)
+    }
+
+    private func row(_ icon: String, _ label: String, _ value: String) -> some View {
+        GridRow {
+            Label(label, systemImage: icon).foregroundStyle(.secondary)
+            Text(value)
+        }
+    }
+}
+

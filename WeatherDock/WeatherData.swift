@@ -1,124 +1,119 @@
-//
-//  WeatherData.swift
-//  WeatherDock
-//
-//  Created by Aleksandr Stepanischev on 06/05/2022.
-//
-
-import SwiftUI
+import Foundation
 import CoreLocation
+import Observation
 
-class WeatherData: ObservableObject {
-    @Published var currentWeather = CurrentWeatherData()
-    @Published var airPollution = AirPollution()
-    @Published var hourlyForecast = HourlyForecast(hour_data: [HourData()])
-    @Published var dailyForecast = DailyForecast(day_data: [DayData()])
-
-    @Published var updater = true
-    
-    @AppStorage("dataSource") private var dataSource = DefaultSettings.dataSource
-    @AppStorage("getDataBy") var getDataBy = DefaultSettings.getDataBy
-    @AppStorage("city") var city = "Unknown City"
-    @Published var location = CLLocation(latitude: 0.0, longitude: 0.0)
-    
+@MainActor
+@Observable
+final class WeatherData {
     static let shared = WeatherData()
-    
-    let intervalCurrentWeatherBackgroundUpdate: Double = 3600 //1h
-    let intervalCurrentWeatherUpdate: Double = 1200 //20m
-    let intervalForecastWeatherUpdate: Double = 86400 //24h
-    
-    var timer: Timer?
-    
-    private init() {
-        setTimer()
+
+    var currentWeather = CurrentWeatherData()
+    var airPollution = AirPollution()
+    var hourly: [HourData] = []
+    var daily: [DayData] = []
+    var utcOffset = 0
+    var isLoading = false
+    var errorMessage: String?
+    var lastUpdated: Date?
+    var latitude = 52.52
+    var longitude = 13.41
+
+    private var timer: Timer?
+    private var loadTask: Task<Void, Never>?
+
+    private init() { rescheduleTimer() }
+
+    var getDataBy: String {
+        get { UserDefaults.standard.string(forKey: "getDataBy") ?? DefaultSettings.getDataBy }
+        set { UserDefaults.standard.set(newValue, forKey: "getDataBy") }
     }
-    
-    //Timer for current weather data refresh
-    func setTimer(){
-        timer = Timer.scheduledTimer(withTimeInterval: intervalCurrentWeatherBackgroundUpdate, repeats: true, block: { _ in
-            self.refreshCurrentWeatherData()
-        })
+
+    var city: String {
+        get { UserDefaults.standard.string(forKey: "city") ?? "Unknown City" }
+        set { UserDefaults.standard.set(newValue, forKey: "city") }
     }
-    
-    //Updates data according to update intervals
-    func updateUIData(){
-        if hourlyForecast.getHourlyTrimmed().count < 24 || dailyForecast.getDailyTrimmed().count < 7 {
-            getAllData()
-        } else if hourlyForecast.hour_data[0].dt < Date.now.timeIntervalSince1970 - intervalForecastWeatherUpdate {
-            getAllData()
-        } else if currentWeather.dt < Date.now.timeIntervalSince1970 - intervalCurrentWeatherUpdate {
-            refreshCurrentWeatherData()
-            refreshView()
-        } else {
-            refreshView()
+
+    func rescheduleTimer() {
+        timer?.invalidate()
+        let minutes = max(5, UserDefaults.standard.integer(forKey: "refreshIntervalMinutes") == 0
+            ? DefaultSettings.refreshIntervalMinutes
+            : UserDefaults.standard.integer(forKey: "refreshIntervalMinutes"))
+        timer = Timer.scheduledTimer(withTimeInterval: Double(minutes * 60), repeats: true) { _ in
+            Task { @MainActor in WeatherData.shared.getAllData() }
         }
     }
-    
-    //Main view and button refresher
-    func refreshView(){
-        objectWillChange.send()
-        updater.toggle()
+
+    func refreshView() {
         AppDelegate.updateMenuButton()
     }
-    
-    func initData(){
-        if city == "Unknown City" {
+
+    func initData() {
+        if city.isEmpty || city == "Unknown City" {
             getDataBy = GetDataBy.location.rawValue
-        } else {
-            if !LocationManager.shared.hasLocationPermission(){
-                getDataBy = GetDataBy.city.rawValue
-            }
         }
         getAllData()
     }
-    
-    //Getting all data based on location or city name
-    func getAllData(){
-        if getDataBy == GetDataBy.location.rawValue {
-            LocationManager.shared.getDataByLocation()
+
+    func getAllData() {
+        if getDataBy == GetDataBy.city.rawValue, city != "Unknown City", !city.isEmpty {
+            loadByCityName(city)
         } else {
-            loadAllDataByCity()
+            getDataBy = GetDataBy.location.rawValue
+            LocationManager.shared.requestLocation()
         }
     }
-    
-    //Calling API for loading all data by location
-    func loadAllDataByLocation(location: CLLocation){
-        self.location = location
-        print("[APP] Get all data by location")
-        if #available(macOS 13, *), dataSource == DataSource.appleweather.rawValue {
-            AppleWeather.loadAllDataByLocation(location: location)
-        } else {
-            OpenWeather.loadAllDataByLocation(location: location)
+
+    func loadByCityName(_ name: String) {
+        loadTask?.cancel()
+        loadTask = Task { @MainActor in
+            isLoading = true
+            defer { isLoading = false }
+            do {
+                let results = try await WeatherAPI.searchCity(name)
+                guard let first = results.first else {
+                    errorMessage = "City not found: \(name)"
+                    return
+                }
+                await load(latitude: first.latitude, longitude: first.longitude, cityName: first.displayName)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
-    
-    //Calling API for loading all data by city name
-    private func loadAllDataByCity(){
-        print("[APP] Get all data by city")
-        if #available(macOS 13, *), dataSource == DataSource.appleweather.rawValue {
-            AppleWeather.loadAllDataByCity(city: city)
-        } else {
-            OpenWeather.loadAllDataByCity(city: city)
+
+    func load(latitude: Double, longitude: Double, cityName: String) async {
+        self.latitude = latitude
+        self.longitude = longitude
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            async let forecast = WeatherAPI.forecast(latitude: latitude, longitude: longitude, city: cityName)
+            async let aq = WeatherAPI.airQuality(latitude: latitude, longitude: longitude)
+            let bundle = try await forecast
+            currentWeather = bundle.current
+            hourly = bundle.hourly
+            daily = bundle.daily
+            utcOffset = bundle.utcOffset
+            airPollution = await aq
+            errorMessage = nil
+            lastUpdated = Date()
+            AppDelegate.updateMenuButton()
+        } catch {
+            errorMessage = error.localizedDescription
         }
-        
     }
-    
-    //Calling API for refreshing current weather data
+
     func refreshCurrentWeatherData() {
-        if getDataBy == GetDataBy.location.rawValue && LocationManager.shared.hasLocationPermission() {
-            print("[APP] Refresh current weather data by location")
-            if #available(macOS 13, *), dataSource == DataSource.appleweather.rawValue {
-                AppleWeather.loadAllDataByLocation(location: location)
-            } else {
-                OpenWeather.refreshCurrentWeatherData(by: GetDataBy.location)
-            }
-        } else if city != "Unknown City" {
-            print("[APP] Refresh current weather data by city")
-            if #available(macOS 13, *), dataSource == DataSource.appleweather.rawValue {
-                AppleWeather.loadAllDataByCity(city: city)
-            } else {
-                OpenWeather.refreshCurrentWeatherData(by: GetDataBy.city)
-            }
-        }
+        getAllData()
     }
+
+    func hourlyNext(_ count: Int = 48) -> [HourData] {
+        let now = Date.now.timeIntervalSince1970
+        let upcoming = hourly.filter { $0.dt >= now - 3600 }
+        return Array((upcoming.isEmpty ? hourly : upcoming).prefix(count))
+    }
+
+    func hourlyTrimmed() -> [HourData] { hourlyNext(24) }
+    func dailyTrimmed() -> [DayData] { Array(daily.prefix(7)) }
 }
+

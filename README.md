@@ -1,52 +1,136 @@
-## Weather Dock
-### Weather forecast in MacOS menu bar
-Weather Dock is a MacOS headless application that shows popover view under the menu bar with weather info. Application requests and uses user location data to provide weather forecast by coordinates. Also user could type any desired city name inline to get weather info for any city of his choise.
-### Download
-Application built with **SwiftUI**, requires **MacOS Monterey 12.0 or later**
+<div align="center">
 
-[![Download on the Mac App Store](https://tools.applemediaservices.com/api/badges/download-on-the-mac-app-store/black/en-us?size=250x83&releaseDate=1615852800)](https://apps.apple.com/app/id1624480719)
-[<img src="/docs/images/bmac.png" alt="Buy me a coffee" height="40"/>](https://www.buymeacoffee.com/astep)
-### Screenshots
-![Light mode screenshot](/docs/images/screen1.png "Light mode screenshot") ![Dark mode screenshot](/docs/images/screen2.png "Dark mode screenshot")
-### Functionality
-- Refresh icon is a button that refreshes current weather status
-- Locate icon is a button that updates current and forecasted weather data by current user location and sets this behaviour as default
-- City name is an inline editable text field, where user can submit (with enter hit) any city name and application will try to get and update weather info based on entered value. Application will remember city name for further updates, if user wants to switch back to updates by coordinates, he should click Locate icon button.
-- Mouse over Air quality data will show popover with Pollutants info
-- Mouse over future day forecast will show popover with forecast details for that day
-- Right click on Menu item (dock) element will show Quit button to close app 
-- Settings gear icon is a button that opens Setting view, following app settings are available:
-    - Units of measurement: *imperial/metric*
-    - Pressure unit: *inHG/mmHG/hPa*
-    - Time format *12h/24h*
-    - Settings for customization of menu bar button to display *temperature, short weather description, city name*
-    - *Launch at login* setting
-- Application updates data in a background, but update frequency is limited by [OpenWeatherAPI](https://openweathermap.org/api) free tier restrictions: 
-    - Current weather data - every *1 hour*
-    - Forecasted weather data - every *24 hours*
-    - Also current weather data would be updated on popover open, but not more than once every *20 minutes*
-    
-### Third Parties
- - Application powered by [OpenWeatherAPI](https://openweathermap.org/api)
- - From version 2.0 application uses Apple's WeatherKit as data source
- - Launch at login setting added as a dependency on [LaunchAtLogin](https://github.com/sindresorhus/LaunchAtLogin) helper
- 
-### Changelog
- - For changelog please visit [Releases](https://github.com/AlexStepanischev/WeatherDock/releases) page
- 
-## How to build
-Application build requires **Xcode 14.1 or later**
-- Clone repository and open project with Xcode
-- Register [OpenWeatherAPI](https://openweathermap.org/api) free tier account and get your own API key
-- Create **keys.plist** file under project folder and add 
+  <img src="WeatherDock/Assets.xcassets/AppIcon.appiconset/Icon-full-1024.png" width="128" alt="WeatherDock app icon" />
 
-    | Key | Type | Value |
-    | ------------- |:-------------:|:-------------:|
-    | openweather_api_key | String | {your API key} |
-- Starting from version 2.0 application uses **WeatherKit** from Apple, so make sure it's enabled in your https://developer.apple.com account in Services section
-- Build, run and enjoy!
+  <h1>WeatherDock</h1>
 
-## Support
-If you need a support or have any questions, feedback, bug reports or feature requests, please, contact via Telegram chat https://t.me/weather_dock_app or Whatsapp https://chat.whatsapp.com/FtHmQLWtE4jBijg1THdgBJ
+  <p><b>Weather in your menu bar.</b></p>
 
-[Privacy Policy](https://alexstepanischev.github.io/WeatherDock/)
+  <p>
+    Current conditions, charts, rain radar and air quality — one click away.<br/>
+    No account, no API key, no paywall.
+  </p>
+
+<p>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/wiggly-sheets/WeatherDock?color=blue" alt="License: MIT" /></a>
+  <img src="https://img.shields.io/badge/macOS-26%2B-black" alt="macOS 26 or later" />
+  <img src="https://img.shields.io/badge/%20-free%20%26%20open%20source-2EA043" alt="Free and open source" />
+</p>
+
+  <p>
+    <a href="#features"><b>Features</b></a>
+    &nbsp;·&nbsp;
+    <a href="#data-sources"><b>Data sources</b></a>
+    &nbsp;·&nbsp;
+    <a href="#build-from-source"><b>Build from source</b></a>
+    &nbsp;·&nbsp;
+    <a href="#license"><b>License</b></a>
+  </p>
+
+</div>
+
+---
+
+WeatherDock is a menu bar weather app for macOS. Click the temperature in your menu bar and the popover shows current conditions, forecast charts, an animated rain radar, the 7-day forecast and air quality.
+
+This is a fork of the original open-source [WeatherDock](https://github.com/AlexStepanischev/WeatherDock) by Aleksandr Stepanischev, updated for macOS 26 with Liquid Glass, new data sources and charts. The original used WeatherKit and the OpenWeather API; this fork does not.
+
+> [!NOTE]
+> Everything is free. There is no paywall, no account and no API key to get. Air quality from WAQI is the one optional extra — it needs a free token you create yourself (see [Data sources](#data-sources)). Without one, air quality uses Open-Meteo CAMS instead.
+
+---
+
+## Features
+
+### At a glance
+
+- Temperature, weather icon, description and city in the menu bar
+- Current conditions: humidity, wind and gusts, pressure, UV index, dew point, cloud cover, precipitation, sunrise and sunset
+- Feels-like temperature
+
+### Charts
+
+Swift Charts graphs for the next 48 hours, switchable between:
+
+- **Temperature** — area and line chart with precipitation probability bars
+- **Precipitation** — chance (%) bars with amount (mm) line
+- **Wind**, **Humidity**, **UV index** — area and line charts
+
+The chart scrolls sideways through all 48 hours. Hover or click to inspect any hour. A daily temperature range chart shows the week's min–max at a glance.
+
+### Rain radar
+
+Animated RainViewer radar frames with play/pause and a frame slider, centred on your location or city.
+
+### 7-day forecast
+
+- Daily rows with icon, precipitation chance and a temperature range bar scaled to the week
+- Click a day for details: feels-like range, sunrise/sunset, precipitation, wind, UV and pressure
+
+### Air quality
+
+- US AQI value with category (Good → Hazardous) and dominant pollutant
+- Per-pollutant values: PM2.5, PM10, CO, O₃, NO₂, SO₂, NH₃
+- Source and station name shown, so you always know where the numbers come from
+
+### Customisation
+
+Settings → **General**:
+
+- Imperial or metric units, wind unit (automatic, km/h, m/s, mph), pressure unit (inHg, mmHg, hPa), 12/24-hour time
+- Refresh interval: 15 minutes, 30 minutes, 1 hour or 3 hours
+- Optional WAQI token, launch at login
+
+Settings → **Appearance**:
+
+- Menu bar button: temperature, temperature unit (°F/°C), short description, city, feels-like, humidity, wind, AQI
+- Popover sections: charts, hourly strip, daily forecast, radar, air quality
+- Default chart metric, accent colour, popover width (400–760 pt)
+
+---
+
+## Data sources
+
+| Data | Source | Key needed |
+| --- | --- | --- |
+| Weather forecast | [Open-Meteo](https://open-meteo.com) | No |
+| City search | [Open-Meteo geocoding](https://open-meteo.com) | No |
+| Air quality | [WAQI](https://waqi.info) with your token, else Open-Meteo CAMS | Optional |
+| Rain radar | [RainViewer](https://www.rainviewer.com), tiles © OpenStreetMap contributors | No |
+
+### Adding a WAQI token (optional)
+
+1. Create a free token at [aqicn.org/data-platform/token](https://aqicn.org/data-platform/token)
+2. Paste it in Settings → General → Services
+
+Without a token, air quality comes from Open-Meteo CAMS and is labelled as such in the popover.
+
+> [!WARNING]
+> Do not use the WAQI `demo` token. It ignores the requested location and always returns Shanghai. WeatherDock ignores it too and falls back to CAMS.
+
+---
+
+## Requirements
+
+- macOS 26 or later
+- Xcode 26 or later to build
+
+---
+
+## Build from source
+
+```bash
+git clone https://github.com/wiggly-sheets/WeatherDock.git
+cd WeatherDock
+xcodebuild -project WeatherDock.xcodeproj -scheme WeatherDock -configuration Debug build
+```
+
+Open `WeatherDock.xcodeproj` in Xcode to run it. Set your own Development Team under Signing if the bundled team does not match your certificate.
+
+---
+
+## License
+
+MIT. Copyright © 2022 Aleksandr Stepanischev (original WeatherDock). See [LICENSE](LICENSE).
+
+Weather data by Open-Meteo. Air quality by WAQI / Open-Meteo CAMS. Radar by RainViewer.

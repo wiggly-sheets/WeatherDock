@@ -1,11 +1,5 @@
-//
-//  WeatherDockApp.swift
-//  WeatherDock
-//
-//  Created by Aleksandr Stepanischev on 03/05/2022.
-//
-
 import SwiftUI
+import AppKit
 
 @main
 struct WeatherDockApp: App {
@@ -14,156 +8,173 @@ struct WeatherDockApp: App {
         Settings {
             SettingsView()
         }
+        .windowResizability(.contentSize)
     }
 }
 
-class AppDelegate: NSObject, NSApplicationDelegate{
+final class AppDelegate: NSObject, NSApplicationDelegate {
     static var statusItem: NSStatusItem?
     var menu: NSMenu!
     var popOver = NSPopover()
-    
-    let weatherData = WeatherData.shared
-    
-    @AppStorage("showTemperature") private static var showTemperature = DefaultSettings.showTemperature
-    @AppStorage("showDescription") private static var showDescription = DefaultSettings.showDescription
-    @AppStorage("showCityName") private static var showCityName = DefaultSettings.showCityName
-    @AppStorage("dataSource") private static var dataSource = DefaultSettings.dataSource
-    
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        
-        //Start tracking onWake event
-        fileNotifications()
-        
-        //Setting default data source
-        setDataSource()
 
-        //Checking for internet connection and initialising an application data
-       _ = NetworkManager()
-                
-        //Setting up main pop-over view
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if UserDefaults.standard.double(forKey: "popoverWidth") == 460 {
+            UserDefaults.standard.set(600.0, forKey: "popoverWidth")
+        }
+        UserDefaults.standard.register(defaults: DefaultSettings.userDefaults)
+        fileNotifications()
+        _ = NetworkManager()
         setupMainView()
-        
-        //Setting up menu item button
         setupMenuItem()
-        
+        Task { @MainActor in
+            Self.updateMenuButton()
+            WeatherData.shared.initData()
+        }
     }
-    
-    //Setting up main pop-over view
-    private func setupMainView(){
-        let mainView = MainView()
+
+    private func setupMainView() {
         popOver.behavior = .transient
         popOver.animates = true
-        
+        popOver.contentSize = NSSize(width: width(), height: popoverHeight())
+        let hosting = NSHostingView(rootView: MainView())
         popOver.contentViewController = NSViewController()
-        popOver.contentViewController?.view = NSHostingView(rootView: mainView)
+        popOver.contentViewController?.view = hosting
     }
-    
-    //Setting up menu item button
-    private func setupMenuItem(){
-        AppDelegate.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        
-        if let menuButton = AppDelegate.statusItem?.button {
-            AppDelegate.configureMenuButton(menuButton: menuButton, title: "--°\(Utils.getTempMeasurement())",
-                                            systemSymbolName: weatherData.currentWeather.icon)
-            menuButton.action = #selector(menuButtonToggle)
-            menuButton.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        }
-        
-        //Adding right click menu
-        let statusBarMenu = NSMenu(title: "Status Bar Menu")
-        statusBarMenu.addItem(
-                    withTitle: "Quit",
-                    action: #selector(AppDelegate.quit),
-                    keyEquivalent: "")
 
+    private func popoverHeight() -> Double {
+        let screen = NSScreen.main?.visibleFrame.height ?? 800
+        return min(820, max(520, screen - 56))
+    }
+
+    private func width() -> Double {
+        let w = UserDefaults.standard.double(forKey: "popoverWidth")
+        return w == 0 ? DefaultSettings.popoverWidth : w
+    }
+
+    private func setupMenuItem() {
+        AppDelegate.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = AppDelegate.statusItem?.button {
+            Self.configureMenuButton(button: button, title: "--", systemSymbolName: "cloud.sun")
+            button.action = #selector(menuButtonToggle)
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+        let statusBarMenu = NSMenu(title: "Status Bar Menu")
+        let refresh = NSMenuItem(title: "Refresh", action: #selector(refresh), keyEquivalent: "r")
+        let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        let quit = NSMenuItem(title: "Quit WeatherDock", action: #selector(quit), keyEquivalent: "q")
+        statusBarMenu.addItem(refresh)
+        statusBarMenu.addItem(settings)
+        statusBarMenu.addItem(.separator())
+        statusBarMenu.addItem(quit)
         menu = statusBarMenu
     }
-    
-    //Menu item button presentation configuration
-    private static func configureMenuButton(menuButton: NSStatusBarButton, title: String, systemSymbolName: String){
-        menuButton.image = NSImage(systemSymbolName: systemSymbolName , accessibilityDescription: nil)
-        let config = NSImage.SymbolConfiguration(textStyle: .title2)
-        menuButton.image = menuButton.image?.withSymbolConfiguration(config)
-        menuButton.imagePosition = NSControl.ImagePosition.imageLeft
-        
-        menuButton.title = title
-    }
-    
-    //Menu item button update logic
-    static func updateMenuButton(){
-        let currentWeather = WeatherData.shared.currentWeather
-        if let menuButton = AppDelegate.statusItem?.button {
-            var title = ""
-            
-            if showTemperature {
-                title += "\(currentWeather.temperature)°\(currentWeather.getTempUnit())"
-            }
-            
-            if showDescription && currentWeather.short_desc != "No data"  {
-                title += " \(currentWeather.short_desc)"
-            }
-            
-            if showCityName && currentWeather.city != "Unknown City" {
-                if showDescription {
-                    title += ","
-                }
-                title += " \(currentWeather.city)"
-            }
-            
-            configureMenuButton(menuButton: menuButton, title: title, systemSymbolName: currentWeather.icon)
-        }
-    }
-    
-    //Pop-over toggling logic
-    @objc private func menuButtonToggle(sender: AnyObject){
-        let event = NSApp.currentEvent!
 
-        if event.type ==  NSEvent.EventType.rightMouseUp {
+    private static func configureMenuButton(button: NSStatusBarButton, title: String, systemSymbolName: String) {
+        button.image = NSImage(systemSymbolName: systemSymbolName, accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 12, weight: .regular))
+        button.imagePosition = .imageLeft
+        button.font = NSFont.systemFont(ofSize: 12)
+        button.title = title
+    }
+
+    @MainActor
+    static func updateMenuButton() {
+        guard let button = AppDelegate.statusItem?.button else { return }
+        let defaults = UserDefaults.standard
+        let w = WeatherData.shared.currentWeather
+        let aq = WeatherData.shared.airPollution
+        var title = ""
+        func menuTemp(_ celsius: Double) -> String {
+            defaults.bool(forKey: "showTempUnit")
+                ? Utils.displayTempString(celsius)
+                : "\(Utils.displayTemp(celsius))°"
+        }
+        if defaults.bool(forKey: "showTemperature") {
+            title += menuTemp(w.temperatureC)
+        }
+        if defaults.bool(forKey: "showDescription"), w.short_desc != "No data", w.dt != 0 {
+            if !title.isEmpty { title += " " }
+            title += w.short_desc
+        }
+        if defaults.bool(forKey: "showCityName"), w.city != "Unknown City", w.dt != 0 {
+            if !title.isEmpty { title += ", " }
+            title += w.city
+        }
+        if defaults.bool(forKey: "showFeelsLike"), w.dt != 0 {
+            if !title.isEmpty { title += " " }
+            title += "Feels \(menuTemp(w.feelsLikeC))"
+        }
+        if defaults.bool(forKey: "showHumidity"), w.dt != 0 {
+            if !title.isEmpty { title += " " }
+            title += "\(w.humidity)%"
+        }
+        if defaults.bool(forKey: "showWind"), w.dt != 0 {
+            if !title.isEmpty { title += " " }
+            title += Utils.displayWind(w.windSpeedKmh)
+        }
+        if defaults.bool(forKey: "showAQI"), aq.aqi > 0 {
+            if !title.isEmpty { title += " " }
+            title += "AQI \(aq.aqi)"
+        }
+        if title.isEmpty { title = "--°\(Utils.getTempMeasurement())" }
+        configureMenuButton(button: button, title: title, systemSymbolName: w.icon)
+    }
+
+    @objc private func menuButtonToggle(sender: AnyObject) {
+        let event = NSApp.currentEvent!
+        if event.type == .rightMouseUp {
             AppDelegate.statusItem!.menu = menu
             AppDelegate.statusItem!.button?.performClick(nil)
             AppDelegate.statusItem!.menu = nil
         } else {
-            if popOver.isShown{
+            if popOver.isShown {
                 popOver.performClose(sender)
-            } else {
-                if let menuButton = AppDelegate.statusItem?.button{
-                    self.popOver.show(relativeTo: menuButton.bounds, of: menuButton, preferredEdge: NSRectEdge.minY)
-                    popOver.contentViewController?.view.window?.makeKey()
-                    weatherData.updateUIData()
-                    DispatchQueue.main.async {
-                        NSApp.keyWindow?.makeFirstResponder(nil)
-                    }
-                }
+            } else if let button = AppDelegate.statusItem?.button {
+                popOver.contentSize = NSSize(width: width(), height: popoverHeight())
+                popOver.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+                popOver.contentViewController?.view.window?.makeKey()
+                Task { @MainActor in WeatherData.shared.getAllData() }
+                DispatchQueue.main.async { NSApp.keyWindow?.makeFirstResponder(nil) }
             }
         }
     }
-    
-    //Quit app function
-    @objc func quit() {
-        NSApplication.shared.terminate(self)
+
+    @objc func refresh() { Task { @MainActor in WeatherData.shared.refreshCurrentWeatherData() } }
+
+    @objc func openSettings() { Self.openSettingsWindow() }
+
+    static var settingsWindow: NSWindow?
+
+    // Custom window, not the Settings scene: in this LSUIElement menu-bar app the scene window
+    // reliably failed to appear on macOS 26. A plain window with .makeFirstResponder(nil) is the calm-open fallback.
+    static func openSettingsWindow() {
+        NSApp.activate(ignoringOtherApps: true)
+        if settingsWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 540),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                                  backing: .buffered, defer: false)
+            window.title = "Settings"
+            window.contentView = NSHostingView(rootView: SettingsView())
+            window.setContentSize(NSSize(width: 540, height: 540))
+            window.center()
+            window.isReleasedWhenClosed = false
+            settingsWindow = window
+        }
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        settingsWindow?.makeFirstResponder(nil)
     }
 
-    //Tracking onWake event
+    @objc func quit() { NSApplication.shared.terminate(self) }
+
     private func fileNotifications() {
-        NSWorkspace.shared.notificationCenter.addObserver(
-            self, selector: #selector(onWakeNote(note:)),
-            name: NSWorkspace.didWakeNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(onWakeNote(note:)), name: NSWorkspace.didWakeNotification, object: nil)
     }
-    
-    //Updating all data on onWake event and resetting update timer
+
     @objc private func onWakeNote(note: NSNotification) {
-        weatherData.getAllData()
-        weatherData.setTimer()
-    }
-    
-    //Setting default data source
-    private func setDataSource(){
-        if AppDelegate.dataSource == DataSource.unknown.rawValue {
-            if #available(macOS 13, *) {
-                AppDelegate.dataSource = DataSource.appleweather.rawValue
-            } else {
-                AppDelegate.dataSource = DataSource.openweather.rawValue
-            }
+        Task { @MainActor in
+            WeatherData.shared.getAllData()
+            WeatherData.shared.rescheduleTimer()
         }
     }
 }
+

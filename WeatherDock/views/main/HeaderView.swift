@@ -1,47 +1,57 @@
-//
-//  HeaderView.swift
-//  WeatherDock
-//
-//  Created by Aleksandr Stepanischev on 8/27/22.
-//
-
 import SwiftUI
 
 struct HeaderView: View {
-    
-    @StateObject var weatherData: WeatherData = WeatherData.shared
-    @Binding var updater: Bool
-    
+    @AppStorage("accent") private var accent = DefaultSettings.accent
+
     var body: some View {
-        
-        let currentWeather = weatherData.currentWeather
-        
-        HStack{
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(Date.now.formatted(.dateTime.weekday(.wide).day().month()))
+                    .font(.headline)
+                if let updated = WeatherData.shared.lastUpdated {
+                    Text("Updated \(updated.formatted(date: .omitted, time: .shortened))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            if WeatherData.shared.isLoading {
+                ProgressView().controlSize(.small)
+            }
             Button {
-                weatherData.refreshCurrentWeatherData()
+                WeatherData.shared.refreshCurrentWeatherData()
             } label: {
                 Image(systemName: "arrow.clockwise")
             }
-            .buttonStyle(PlainButtonStyle())
-            .padding(.leading)
-            Spacer()
-            Text(currentWeather.getDate()).font(.title2).padding(.bottom, 1)
-            Spacer()
-            Menu{
-                Button {
-                    NSApplication.shared.terminate(self)
-                } label: {
-                    Text("Quit")
-                }
-                .buttonStyle(PlainButtonStyle())
+            .buttonStyle(.glass)
+            .help("Refresh (⌘R)")
+            .accessibilityLabel("Refresh")
+            Button {
+                openSettings()
             } label: {
-                Image(systemName: "xmark")
+                Image(systemName: "gearshape")
             }
-            .frame(width: 13)
+            .buttonStyle(.glass)
+            .help("Settings (⌘,)")
+            .accessibilityLabel("Settings")
+            Menu {
+                Button("Refresh", systemImage: "arrow.clockwise") { WeatherData.shared.refreshCurrentWeatherData() }
+                Button("Settings…", systemImage: "gearshape") { openSettings() }
+                Divider()
+                Button("Quit WeatherDock", systemImage: "power") { NSApplication.shared.terminate(nil) }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
             .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .padding(.trailing)
-
-        }.padding(.top)
+            .help("More")
+            .accessibilityLabel("More actions")
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 4)
+        .tint(Utils.accentColor(accent))
     }
+
+    private func openSettings() { AppDelegate.openSettingsWindow() }
 }
+

@@ -1,235 +1,138 @@
-//
-//  Utils.swift
-//  WeatherDock
-//
-//  Created by Aleksandr Stepanischev on 05/05/2022.
-//
-
 import SwiftUI
 
 struct Utils {
-    @AppStorage("unitsOfMeasurement") private static var unitsOfMeasurement = DefaultSettings.unitsOfMeasurement
-    @AppStorage("pressureUnit") private static var pressureUnit = DefaultSettings.pressureUnit
-    @AppStorage("timeFormat") private static var timeFormat = DefaultSettings.timeFormat
-    
-    static func getPressureValueUnit(hPa: Int) -> String {
-        if pressureUnit == PressureUnits.inHg.rawValue {
-            let value = Double(hPa)/33.864
-            let inHg = String(format: "%.2f", value)
-        
-            return "\(inHg) inHg"
-        
-        } else if pressureUnit == PressureUnits.mmHg.rawValue {
-            let value = Double(hPa)/1.333
-            let mmHg = String(format: "%.0f", value)
-        
-            return "\(mmHg) mmHg"
-        } else {
-            return "\(hPa) hPa"
-        }
+    static var unitsOfMeasurement: String {
+        UserDefaults.standard.string(forKey: "unitsOfMeasurement") ?? DefaultSettings.unitsOfMeasurement
     }
-    
-    static func getTempMeasurement() -> String {
-        if unitsOfMeasurement == UnitsOfMeasurement.metric.rawValue {
-            return "C"
-        } else {
-            return "F"
-        }
+    static var pressureUnit: String {
+        UserDefaults.standard.string(forKey: "pressureUnit") ?? DefaultSettings.pressureUnit
     }
-    
+    static var timeFormat: String {
+        UserDefaults.standard.string(forKey: "timeFormat") ?? DefaultSettings.timeFormat
+    }
+    static var windUnitSetting: String {
+        UserDefaults.standard.string(forKey: "windUnit") ?? DefaultSettings.windUnit
+    }
+
+    static var isMetric: Bool { unitsOfMeasurement == UnitsOfMeasurement.metric.rawValue }
+
+    static func getTempMeasurement() -> String { isMetric ? "C" : "F" }
+
+    static func displayTemp(_ celsius: Double) -> Int {
+        Int((isMetric ? celsius : celsius * 9 / 5 + 32).rounded())
+    }
+
+    static func displayTempString(_ celsius: Double) -> String {
+        "\(displayTemp(celsius))°\(getTempMeasurement())"
+    }
+
     static func getSpeedMeasurement() -> String {
-        if unitsOfMeasurement == UnitsOfMeasurement.metric.rawValue {
-            return "m/s"
-        } else {
-            return "mph"
+        switch windUnitSetting {
+        case "kmh": return "km/h"
+        case "ms": return "m/s"
+        case "mph": return "mph"
+        default: return isMetric ? "km/h" : "mph"
         }
     }
-    
+
+    static func displayWind(_ kmh: Double) -> String {
+        let unit = getSpeedMeasurement()
+        let value: Double
+        switch unit {
+        case "km/h": value = kmh
+        case "m/s": value = kmh / 3.6
+        default: value = kmh * 0.621371
+        }
+        return "\(Int(value.rounded())) \(unit)"
+    }
+
+    static func displayPrecipitation(_ mm: Double) -> String {
+        if isMetric {
+            return mm < 0.05 ? "0 mm" : String(format: "%.1f mm", mm)
+        }
+        let inches = mm / 25.4
+        return inches < 0.01 ? "0 in" : String(format: "%.2f in", inches)
+    }
+
+    static func getPressureValueUnit(hPa: Double) -> String {
+        if pressureUnit == PressureUnits.inHg.rawValue {
+            return String(format: "%.2f inHg", hPa / 33.8639)
+        } else if pressureUnit == PressureUnits.mmHg.rawValue {
+            return "\(Int((hPa / 1.33322).rounded())) mmHg"
+        }
+        return "\(Int(hPa.rounded())) hPa"
+    }
+
+    static func accentColor(_ name: String) -> Color {
+        switch AccentName(rawValue: name) {
+        case .blue: return .blue
+        case .teal: return .teal
+        case .orange: return .orange
+        case .purple: return .purple
+        case .pink: return .pink
+        case .indigo: return .indigo
+        default: return .blue
+        }
+    }
+
+    static func accentNameColor() -> Color { accentColor(UserDefaults.standard.string(forKey: "accent") ?? DefaultSettings.accent) }
+
     static func getTimefromUnix(dt: Double, timezone: Int) -> String {
         let date = Date(timeIntervalSince1970: dt)
-        
-        var dateFormat24 = Date.FormatStyle()
-            .hour(.twoDigits(amPM: .omitted))
-            .minute(.twoDigits)
-        
-        dateFormat24.timeZone = TimeZone(secondsFromGMT: timezone)!
-        
-        var dateFormat12 = Date.FormatStyle()
-            .hour(.conversationalDefaultDigits(amPM: .abbreviated))
-        
-        dateFormat12.timeZone = TimeZone(secondsFromGMT: timezone)!
-        
-        if timeFormat == TimeFormat.twentyfour.rawValue {
-            return dateFormat24.format(date)
-        } else {
-            return dateFormat12.format(date)
-        }
+        var f24 = Date.FormatStyle().hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
+        f24.timeZone = TimeZone(secondsFromGMT: timezone) ?? .gmt
+        var f12 = Date.FormatStyle().hour(.conversationalDefaultDigits(amPM: .abbreviated))
+        f12.timeZone = TimeZone(secondsFromGMT: timezone) ?? .gmt
+        return timeFormat == TimeFormat.twentyfour.rawValue ? f24.format(date) : f12.format(date)
     }
-    
+
     static func getLongTimefromUnix(dt: Double, timezone: Int) -> String {
         let date = Date(timeIntervalSince1970: dt)
-        
-        var dateFormat24 = Date.FormatStyle()
-            .hour(.twoDigits(amPM: .omitted))
-            .minute(.twoDigits)
-        
-        dateFormat24.timeZone = TimeZone(secondsFromGMT: timezone)!
-        
-        var dateFormat12 = Date.FormatStyle()
-            .hour(.conversationalDefaultDigits(amPM: .abbreviated))
-            .minute(.twoDigits)
-        
-        dateFormat12.timeZone = TimeZone(secondsFromGMT: timezone)!
-        
-        if timeFormat == TimeFormat.twentyfour.rawValue {
-            return dateFormat24.format(date)
-        } else {
-            return dateFormat12.format(date)
-        }
+        var f24 = Date.FormatStyle().hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
+        f24.timeZone = TimeZone(secondsFromGMT: timezone) ?? .gmt
+        var f12 = Date.FormatStyle().hour(.conversationalDefaultDigits(amPM: .abbreviated)).minute(.twoDigits)
+        f12.timeZone = TimeZone(secondsFromGMT: timezone) ?? .gmt
+        return timeFormat == TimeFormat.twentyfour.rawValue ? f24.format(date) : f12.format(date)
     }
-    
-    static func getDateTimefromUnix(dt: Double, timezone: Int) -> String {
-        let date = Date(timeIntervalSince1970: dt)
-        
-        let dateFormatter = DateFormatter()
-        dateFormatter.timeStyle = DateFormatter.Style.long
-        dateFormatter.dateStyle = DateFormatter.Style.long
-        
-        dateFormatter.timeZone = .init(secondsFromGMT: timezone)
-        
-        let localTime = dateFormatter.string(from: date)
-        return localTime
-    }
-    
+
     static func getDate(dt: Double, timezone: Int) -> String {
-        let date = Date(timeIntervalSince1970: dt)
-        let dateFormatter = DateFormatter()
-        dateFormatter.timeZone = .init(secondsFromGMT: timezone)
-        dateFormatter.dateStyle = .full
-        
-        let result = dateFormatter.string(from: date)
-        
-        return result
+        let formatter = DateFormatter()
+        formatter.timeZone = TimeZone(secondsFromGMT: timezone) ?? .gmt
+        formatter.dateStyle = .full
+        return formatter.string(from: Date(timeIntervalSince1970: dt))
     }
-    
+
     static func getDayDate(dt: Double, timezone: Int) -> (String, String) {
-        let dateTime = Date(timeIntervalSince1970: dt)
-        
+        let date = Date(timeIntervalSince1970: dt)
         let dayFormatter = DateFormatter()
-        dayFormatter.timeZone = .init(secondsFromGMT: timezone)
+        dayFormatter.timeZone = TimeZone(secondsFromGMT: timezone) ?? .gmt
         dayFormatter.dateFormat = "E"
-        
-        let day = dayFormatter.string(from: dateTime)
-        
         let dateFormatter = DateFormatter()
-        dateFormatter.timeZone = .init(secondsFromGMT: timezone)
+        dateFormatter.timeZone = TimeZone(secondsFromGMT: timezone) ?? .gmt
         dateFormatter.dateFormat = "MMM d"
-        
-        let date = dateFormatter.string(from: dateTime)
-        
-        return (day, date)
+        return (dayFormatter.string(from: date), dateFormatter.string(from: date))
     }
-    
-    static func getLastWord(description: String) -> String {
-        return String(description.split(separator: " ").last!)
-    }
-    
-    static func getIconByConditionId(id: Int) -> String {
-        return icons[id]?.0 ?? "cloud.sun"
-    }
-    
-    static func getIconByTimeConditionId(id: Int, dt: Double) -> String {
-        let currentWeather = WeatherData.shared.currentWeather
-        let sunriseToday = currentWeather.sunrise
-        let sunsetToday = currentWeather.sunset
-        
-        let dailyForecast = WeatherData.shared.dailyForecast
-        
-        if dailyForecast.getDailyTrimmed().isEmpty {
-            return icons[id]?.0 ?? "cloud.sun"
-        }
-        
-        let sunriseTomorrow = dailyForecast.getDailyTrimmed()[0].sunrise
-        let sunsetTomorrow = dailyForecast.getDailyTrimmed()[0].sunset
-        
-        if (dt > sunriseToday && dt < sunsetToday) || (dt > sunriseTomorrow && dt < sunsetTomorrow) {
-            return icons[id]?.0 ?? "cloud.sun"
-        } else {
-            return icons[id]?.1 ?? "cloud.moon"
+
+    static func firstCapitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
+
+    static func wmo(code: Int, isDay: Bool = true) -> (icon: String, description: String) {
+        switch code {
+        case 0: return (isDay ? "sun.max" : "moon.stars", "Clear sky")
+        case 1: return (isDay ? "cloud.sun" : "cloud.moon", "Mainly clear")
+        case 2: return (isDay ? "cloud.sun" : "cloud.moon", "Partly cloudy")
+        case 3: return ("cloud", "Overcast")
+        case 45, 48: return ("cloud.fog", "Fog")
+        case 51, 53, 55: return ("cloud.drizzle", "Drizzle")
+        case 56, 57: return ("cloud.drizzle", "Freezing drizzle")
+        case 61, 63, 65: return ("cloud.rain", "Rain")
+        case 66, 67: return ("cloud.rain", "Freezing rain")
+        case 71, 73, 75, 77: return ("cloud.snow", "Snow")
+        case 80, 81, 82: return ("cloud.heavyrain", "Rain showers")
+        case 85, 86: return ("cloud.snow", "Snow showers")
+        case 95: return ("cloud.bolt", "Thunderstorm")
+        case 96, 99: return ("cloud.bolt.rain", "Thunderstorm with hail")
+        default: return ("cloud.sun", "Unknown")
         }
     }
-    
-    static let icons = [
-        
-        200: ("cloud.bolt.rain", "cloud.bolt.rain"),
-        201: ("cloud.bolt.rain", "cloud.bolt.rain"),
-        202: ("cloud.bolt.rain", "cloud.bolt.rain"),
-        210: ("cloud.sun.bolt", "cloud.moon.bolt"),
-        211: ("cloud.bolt", "cloud.bolt"),
-        212: ("cloud.bolt", "cloud.bolt"),
-        221: ("cloud.bolt", "cloud.bolt"),
-        230: ("cloud.bolt.rain", "cloud.bolt.rain"),
-        231: ("cloud.bolt.rain", "cloud.bolt.rain"),
-        232: ("cloud.bolt.rain", "cloud.bolt.rain"),
-        
-        300: ("cloud.drizzle","cloud.drizzle"),
-        301: ("cloud.drizzle","cloud.drizzle"),
-        302: ("cloud.drizzle","cloud.drizzle"),
-        310: ("cloud.rain", "cloud.rain"),
-        311: ("cloud.rain", "cloud.rain"),
-        312: ("cloud.heavyrain", "cloud.heavyrain"),
-        313: ("cloud.heavyrain", "cloud.heavyrain"),
-        314: ("cloud.heavyrain", "cloud.heavyrain"),
-        321: ("cloud.heavyrain", "cloud.heavyrain"),
-        
-        500: ("cloud.sun.rain", "cloud.moon.rain"),
-        501: ("cloud.sun.rain", "cloud.moon.rain"),
-        502: ("cloud.sun.rain", "cloud.moon.rain"),
-        503: ("cloud.sun.rain", "cloud.moon.rain"),
-        504: ("cloud.sun.rain", "cloud.moon.rain"),
-        511: ("cloud.hail", "cloud.hail"),
-        520: ("cloud.heavyrain", "cloud.heavyrain"),
-        521: ("cloud.heavyrain", "cloud.heavyrain"),
-        522: ("cloud.heavyrain", "cloud.heavyrain"),
-        531: ("cloud.heavyrain", "cloud.heavyrain"),
-        
-        600: ("cloud.snow", "cloud.snow"),
-        601: ("cloud.snow", "cloud.snow"),
-        602: ("cloud.snow", "cloud.snow"),
-        611: ("cloud.sleet", "cloud.sleet"),
-        612: ("cloud.sleet", "cloud.sleet"),
-        613: ("cloud.sleet", "cloud.sleet"),
-        615: ("cloud.sleet", "cloud.sleet"),
-        616: ("cloud.sleet", "cloud.sleet"),
-        620: ("snowflake", "snowflake"),
-        621: ("snowflake", "snowflake"),
-        622: ("snowflake", "snowflake"),
-        
-        701: ("cloud.fog", "cloud.fog"),
-        711: ("smoke", "smoke"),
-        721: ("sun.haze", "sun.haze"),
-        731: ("sun.dust", "sun.dust"),
-        741: ("cloud.fog", "cloud.fog"),
-        751: ("sun.dust", "sun.dust"),
-        761: ("sun.dust", "sun.dust"),
-        762: ("sun.dust", "sun.dust"),
-        771: ("tropicalstorm", "tropicalstorm"),
-        781: ("tornado", "tornado"),
-        
-        800: ("sun.max", "moon.stars"),
-        
-        801: ("cloud.sun", "cloud.moon"),
-        802: ("cloud", "cloud"),
-        803: ("cloud", "cloud"),
-        804: ("cloud", "cloud")
-    ]
-    
-    static let aqi = [
-        0: ("Unknown", "aqi.low"),
-        1: ("Good", "aqi.low"),
-        2: ("Fair", "aqi.medium"),
-        3: ("Moderate", "aqi.medium"),
-        4: ("Poor", "aqi.high"),
-        5: ("Very Poor", "aqi.high")
-    ]
 }
+

@@ -1,87 +1,43 @@
-//
-//  LocationManager.swift
-//  WeatherDock
-//
-//  Created by Aleksandr Stepanischev on 06/05/2022.
-//
-
 import Foundation
 import CoreLocation
-import SwiftUI
 
-class LocationManager: NSObject, CLLocationManagerDelegate {
-    let manager = CLLocationManager()
-    
+final class LocationManager: NSObject, CLLocationManagerDelegate, @unchecked Sendable {
     static let shared = LocationManager()
-    let geoCoder = CLGeocoder()
-
+    private let manager = CLLocationManager()
     private override init() {
         super.init()
         manager.delegate = self
     }
 
-    func getDataByLocation() {
-        manager.desiredAccuracy = kCLLocationAccuracyKilometer;
+    func requestLocation() {
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        manager.requestWhenInUseAuthorization()
         manager.requestLocation()
     }
 
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        manager.stopUpdatingLocation()
-        
-        let location = locations.last ?? CLLocation(latitude: 0.0, longitude: 0.0)
-        
-        WeatherData.shared.loadAllDataByLocation(location: location)
-    }
-    
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Swift.Error) {
-        print(error)
-    }
-    
     func hasLocationPermission() -> Bool {
-        var hasPermission = false
-        let manager = CLLocationManager()
-        
-        if CLLocationManager.locationServicesEnabled() {
-            switch manager.authorizationStatus {
-            case .notDetermined, .restricted, .denied:
-                hasPermission = false
-            case .authorizedAlways, .authorizedWhenInUse:
-                hasPermission = true
-            @unknown default:
-                    break
-            }
-        } else {
-            hasPermission = false
-        }
-        
-        return hasPermission
-    }
-    
-    func getTimezoneFrom(location: CLLocation, completion: @escaping (_ placemark: [CLPlacemark]?, _ error: Error?) -> Void)  {
-        CLGeocoder().reverseGeocodeLocation(location) { placemark, error in
-            guard let placemark = placemark, error == nil else {
-                completion(nil, error)
-                return
-            }
-            completion(placemark, nil)
+        switch CLLocationManager().authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse: return true
+        default: return CLLocationManager.locationServicesEnabled() && CLLocationManager().authorizationStatus != .denied
         }
     }
-    
-    func getLocationFrom(cityName: String,
-            completionHandler: @escaping(CLLocation, NSError?) -> Void ) {
-        let geocoder = CLGeocoder()
-        geocoder.geocodeAddressString(cityName) { (placemarks, error) in
-            if error == nil {
-                if let placemark = placemarks?[0] {
-                    let location = placemark.location!
-                        
-                    completionHandler(location, nil)
-                    return
-                }
-            }
-                
-            completionHandler(CLLocation(latitude: 0.0, longitude: 0.0), error as NSError?)
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let location = locations.last else { return }
+        Task { @MainActor in
+            let name = await LocationManager.reverseName(location)
+            await WeatherData.shared.load(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, cityName: name ?? "Current Location")
         }
     }
-    
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        print("[Location] \(error.localizedDescription)")
+    }
+
+    static func reverseName(_ location: CLLocation) async -> String? {
+        guard let marks = try? await CLGeocoder().reverseGeocodeLocation(location), let place = marks.first else { return nil }
+        let parts = [place.locality, place.administrativeArea, place.country].compactMap { $0 }.filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
 }
+
