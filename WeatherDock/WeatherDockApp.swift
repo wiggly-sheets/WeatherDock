@@ -96,7 +96,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let base = NSImage(systemSymbolName: name, accessibilityDescription: nil)
             ?? NSImage(systemSymbolName: weather.icon, accessibilityDescription: nil)
         if isColour {
-            let image = base?.withSymbolConfiguration(config.applying(NSImage.SymbolConfiguration.preferringMulticolor()))
+            let colourConfig = Utils.sfPalette(for: name).map {
+                config.applying(NSImage.SymbolConfiguration(paletteColors: $0))
+            } ?? config.applying(NSImage.SymbolConfiguration.preferringMulticolor())
+            let image = base?.withSymbolConfiguration(colourConfig)
             image?.isTemplate = false
             return image
         }

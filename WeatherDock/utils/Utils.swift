@@ -176,6 +176,31 @@ struct Utils {
 
     private static var loggedNerdFailure = false
 
+    static func sfPalette(for name: String) -> [NSColor]? {
+        let cloud = NSColor(srgbRed: 0.52, green: 0.62, blue: 0.78, alpha: 1)
+        let cloudDark = NSColor(srgbRed: 0.42, green: 0.52, blue: 0.68, alpha: 1)
+        let sun: NSColor = .systemYellow
+        let moon = NSColor(srgbRed: 0.72, green: 0.72, blue: 0.92, alpha: 1)
+        switch name {
+        case "sun.max", "sun.max.fill": return [sun]
+        case "moon.stars", "moon.stars.fill": return [moon, sun]
+        case "cloud.sun", "cloud.sun.fill": return [sun, cloud]
+        case "cloud.moon", "cloud.moon.fill": return [moon, cloud]
+        case "cloud", "cloud.fill": return [cloud]
+        case "cloud.fog", "cloud.fog.fill": return [cloud, .systemGray]
+        case "cloud.drizzle", "cloud.drizzle.fill",
+             "cloud.rain", "cloud.rain.fill",
+             "cloud.sun.rain", "cloud.sun.rain.fill",
+             "cloud.moon.rain", "cloud.moon.rain.fill": return [cloud, .systemBlue]
+        case "cloud.heavyrain", "cloud.heavyrain.fill": return [cloudDark, .systemBlue]
+        case "cloud.snow", "cloud.snow.fill",
+             "cloud.sleet", "cloud.sleet.fill": return [cloud, .systemCyan]
+        case "cloud.bolt", "cloud.bolt.fill": return [cloud, sun]
+        case "cloud.bolt.rain", "cloud.bolt.rain.fill": return [cloud, sun, .systemBlue]
+        default: return nil
+        }
+    }
+
     static func nerdSymbolColor(code: Int) -> NSColor {
         switch code {
         case 0, 1: return .systemOrange
