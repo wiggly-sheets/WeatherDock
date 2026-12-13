@@ -6,6 +6,8 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+## [3.1.2] - 2026-12-13
+
 ### Fixed
 
 - Chart fill with multiple metrics selected: the anchor series (temperature when selected, otherwise the first selected line metric) now carries the shaded fill under layered lines and precipitation bars, instead of no fill or muddy stacked fills.
