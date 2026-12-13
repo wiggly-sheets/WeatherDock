@@ -308,7 +308,6 @@ private struct RadarMapView: NSViewRepresentable {
 
     final class Coordinator: NSObject, MKMapViewDelegate {
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
-            RadarDebug.log("rendererFor \(type(of: overlay))")
             if overlay is MKTileOverlay {
                 return MKTileOverlayRenderer(overlay: overlay)
             }
@@ -341,10 +340,8 @@ private final class RadarTileOverlay: MKTileOverlay {
         canReplaceMapContent = false
     }
 
-    private static var loggedFirstCall = false
 
     override func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) {
-        if !Self.loggedFirstCall { Self.loggedFirstCall = true; RadarDebug.log("rain loadTile first z=\(path.z) x=\(path.x) y=\(path.y) host=\(host) path=\(self.path)") }
 
         let shift = max(0, path.z - 7)
         let z = path.z - shift
@@ -354,9 +351,7 @@ private final class RadarTileOverlay: MKTileOverlay {
             result(nil, URLError(.badURL))
             return
         }
-        let task = URLSession.shared.dataTask(with: url) { data, response, error in
-            let status = (response as? HTTPURLResponse)?.statusCode ?? -1
-            RadarDebug.log("rain tile z=\(z) status=\(status) bytes=\(data?.count ?? -1) err=\(String(describing: error)) shift=\(shift)")
+        URLSession.shared.dataTask(with: url) { data, _, error in
             guard let data, error == nil else {
                 result(nil, error)
                 return
@@ -366,8 +361,7 @@ private final class RadarTileOverlay: MKTileOverlay {
             } else {
                 result(GIBSTileOverlay.croppedPNG(data, path: path, shift: shift), nil)
             }
-        }
-        task.resume()
+        }.resume()
     }
 }
 
@@ -392,10 +386,8 @@ private final class GIBSTileOverlay: MKTileOverlay {
         canReplaceMapContent = false
     }
 
-    private static var loggedFirstCall = false
 
     override func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) {
-        if !Self.loggedFirstCall { Self.loggedFirstCall = true; NSLog("WD radar gibs loadTile z=%d x=%d y=%d layer=%@", path.z, path.x, path.y, layer) }
         let shift = max(0, path.z - maxNativeZ)
         let z = path.z - shift
         let x = path.x >> shift
@@ -435,22 +427,3 @@ private final class GIBSTileOverlay: MKTileOverlay {
 }
 
 
-private enum RadarDebug {
-    private static let queue = DispatchQueue(label: "wd-radar-debug")
-    private static var handle: FileHandle?
-    static func log(_ message: String) {
-        queue.async {
-            if handle == nil {
-                guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-                let url = dir.appendingPathComponent("wd-radar.log")
-                if !FileManager.default.fileExists(atPath: url.path) {
-                    FileManager.default.createFile(atPath: url.path, contents: nil)
-                }
-                handle = try? FileHandle(forWritingTo: url)
-                handle?.seekToEndOfFile()
-            }
-            let line = "\(Date()) \(message)\n"
-            if let data = line.data(using: .utf8) { handle?.write(data) }
-        }
-    }
-}
