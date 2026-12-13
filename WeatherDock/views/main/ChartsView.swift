@@ -83,23 +83,15 @@ struct ChartsView: View {
                 chart(for: data, metrics: metrics)
                 if let selected = selectedHour(data) {
                     VStack(alignment: .leading, spacing: 3) {
+                        Text(Utils.getLongTimefromUnix(dt: selected.dt, timezone: tz))
+                            .fontWeight(.semibold)
+                            .lineLimit(1)
                         HStack(spacing: 12) {
-                            Text(Utils.getLongTimefromUnix(dt: selected.dt, timezone: tz)).lineLimit(1)
-                            if metrics.contains(.temperature) {
-                                Text(Utils.displayTempString(selected.temperatureC)).fontWeight(.semibold).lineLimit(1)
-                            } else if let first = metrics.first {
-                                Text(selectionLabel(selected, first)).fontWeight(.semibold).lineLimit(1)
-                            }
-                        }
-                        let extras = metrics.filter { $0 != .temperature }
-                        if !extras.isEmpty {
-                            HStack(spacing: 12) {
-                                ForEach(extras) { metric in
-                                    Label(selectionLabel(selected, metric), systemImage: metric.icon)
-                                        .foregroundStyle(metricColor(metric))
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.75)
-                                }
+                            ForEach([ChartMetric.temperature] + metrics.filter { $0 != .temperature }) { metric in
+                                Label(selectionLabel(selected, metric), systemImage: metric.icon)
+                                    .foregroundStyle(metricColor(metric))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
                             }
                         }
                     }
