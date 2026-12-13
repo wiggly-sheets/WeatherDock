@@ -31,7 +31,7 @@ struct RadarView: View {
             }
             .padding(.horizontal, 14)
 
-            HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
                 Picker("Zoom", selection: $radarZoom) {
                     Text("Local").tag("local")
                     Text("Regional").tag("regional")
@@ -39,12 +39,14 @@ struct RadarView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 200)
-                Toggle("Rain", isOn: $showRain)
-                    .controlSize(.mini)
-                Toggle("Satellite", isOn: $showSatellite)
-                    .controlSize(.mini)
-                Spacer()
+                .frame(maxWidth: .infinity)
+                HStack(spacing: 16) {
+                    Toggle("Rain", isOn: $showRain)
+                        .controlSize(.mini)
+                    Toggle("Satellite", isOn: $showSatellite)
+                        .controlSize(.mini)
+                    Spacer()
+                }
             }
             .font(.caption)
             .padding(.horizontal, 14)
