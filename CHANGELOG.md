@@ -6,7 +6,21 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
-## [3.1.4] - 2026-12-13
+### Added
+
+- Theme override in Settings: Auto, Light or Dark.
+- Popover background choice in Settings: Liquid Glass, Translucent (blurred see-through, macOS 15 style) or Solid.
+- Clicking an hour in the hourly strip opens a popover with that hour's conditions: temperature, feels-like, precipitation and chance, wind, humidity and UV.
+
+### Fixed
+
+- Rain radar layer now renders: tile URLs were built from the wrong path value, so every rain tile failed to load. Rain and satellite are now mutually exclusive toggles (satellite is static imagery); in satellite mode the rain timer greys out.
+- Chart selection row always shows temperature alongside the other selected stats, even when the Temperature chip is off.
+- Multiple chart metrics are visually separated into individual cards so series cannot overlap.
+- Daily forecast high temperature now reads “56°” instead of “°56”.
+- Opening the popover via accessibility activation no longer crashes on a nil current event.
+- Header overflow menu replaced by a separate Quit button.
+
 
 ### Added
 
