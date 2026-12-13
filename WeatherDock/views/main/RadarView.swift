@@ -308,6 +308,7 @@ private struct RadarMapView: NSViewRepresentable {
 
     final class Coordinator: NSObject, MKMapViewDelegate {
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            RadarDebug.log("rendererFor \(type(of: overlay))")
             if overlay is MKTileOverlay {
                 return MKTileOverlayRenderer(overlay: overlay)
             }
@@ -348,7 +349,7 @@ private final class RadarTileOverlay: MKTileOverlay {
     private static var loggedFirstCall = false
 
     override func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) {
-        if !Self.loggedFirstCall { Self.loggedFirstCall = true; NSLog("WD radar rain loadTile z=%d x=%d y=%d", path.z, path.x, path.y) }
+        if !Self.loggedFirstCall { Self.loggedFirstCall = true; RadarDebug.log("rain loadTile first z=\(path.z) x=\(path.x) y=\(path.y) host=\(host) path=\(self.path)") }
         let shift = max(0, path.z - 7)
         let z = path.z - shift
         let x = path.x >> shift
@@ -357,7 +358,9 @@ private final class RadarTileOverlay: MKTileOverlay {
             result(nil, URLError(.badURL))
             return
         }
-        URLSession.shared.dataTask(with: url) { data, _, error in
+        URLSession.shared.dataTask(with: url) { data, response, error in
+            let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+            RadarDebug.log("rain tile z=\(z) status=\(status) bytes=\(data?.count ?? -1) err=\(String(describing: error)) shift=\(shift)")
             guard let data, error == nil else {
                 result(nil, error)
                 return
@@ -434,3 +437,20 @@ private final class GIBSTileOverlay: MKTileOverlay {
     }
 }
 
+
+private enum RadarDebug {
+    private static let lock = NSLock()
+    static func log(_ message: String) {
+        lock.lock(); defer { lock.unlock() }
+        guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let url = dir.appendingPathComponent("wd-radar.log")
+        let line = "\(Date()) \(message)\n"
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile()
+            if let data = line.data(using: .utf8) { handle.write(data) }
+            try? handle.close()
+        } else {
+            try? line.write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+}
