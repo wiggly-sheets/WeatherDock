@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import CoreText
 
 struct Utils {
     static var unitsOfMeasurement: String {
@@ -173,13 +174,29 @@ struct Utils {
         return String(UnicodeScalar(cp)!)
     }
 
+    private static var loggedNerdFailure = false
+
     static func nerdImage(code: Int, isDay: Bool) -> NSImage? {
-        guard let font = NSFont(name: "SymbolsNF", size: 12) ?? NSFont(name: "Symbols Nerd Font", size: 12) else { return nil }
-        let text = NSAttributedString(string: nerdIcon(code: code, isDay: isDay), attributes: [.font: font])
-        let size = text.size()
-        let image = NSImage(size: NSSize(width: ceil(size.width), height: ceil(size.height)))
+        guard let url = Bundle.main.url(forResource: "SymbolsNerdFont-Regular", withExtension: "ttf"),
+              let provider = CGDataProvider(url: url as CFURL),
+              let cgFont = CGFont(provider) else {
+            if !loggedNerdFailure { loggedNerdFailure = true; NSLog("WD nerdImage: bundled font file unavailable") }
+            return nil
+        }
+        let ctFont = CTFontCreateWithGraphicsFont(cgFont, 13, nil, nil)
+        let attrs: NSDictionary = [kCTFontAttributeName: ctFont]
+        guard let attrStr = CFAttributedStringCreate(nil, nerdIcon(code: code, isDay: isDay) as CFString, attrs) else { return nil }
+        let line = CTLineCreateWithAttributedString(attrStr)
+        let bounds = CTLineGetImageBounds(line, nil)
+        let size = NSSize(width: ceil(bounds.width), height: ceil(bounds.height))
+        guard size.width > 0, size.height > 0 else { return nil }
+        let image = NSImage(size: size)
         image.lockFocus()
-        text.draw(at: .zero)
+        if let ctx = NSGraphicsContext.current?.cgContext {
+            ctx.setFillColor(NSColor.black.cgColor)
+            ctx.textPosition = CGPoint(x: -bounds.origin.x, y: -bounds.origin.y)
+            CTLineDraw(line, ctx)
+        }
         image.unlockFocus()
         image.isTemplate = true
         return image
