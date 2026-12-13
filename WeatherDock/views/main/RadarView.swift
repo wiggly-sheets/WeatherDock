@@ -341,11 +341,6 @@ private final class RadarTileOverlay: MKTileOverlay {
         canReplaceMapContent = false
     }
 
-    override func url(forTilePath tile: MKTileOverlayPath) -> URL {
-        URL(string: "\(host)\(path)/256/\(tile.z)/\(tile.x)/\(tile.y)/2/1_1.png")
-            ?? URL(string: "https://tilecache.rainviewer.com")!
-    }
-
     private static var loggedFirstCall = false
 
     override func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) {
