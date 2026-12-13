@@ -19,6 +19,7 @@ struct AppearanceSettingsView: View {
     @AppStorage("accent") private var accent = DefaultSettings.accent
     @AppStorage("popoverWidth") private var popoverWidth = DefaultSettings.popoverWidth
     @AppStorage("themeOverride") private var themeOverride = DefaultSettings.themeOverride
+    @AppStorage("popoverMaterial") private var popoverMaterial = DefaultSettings.popoverMaterial
 
     var body: some View {
         Form {
@@ -29,6 +30,16 @@ struct AppearanceSettingsView: View {
                     Text("Dark").tag("dark")
                 }
                 .pickerStyle(.segmented)
+            }
+
+            Section("Popover background") {
+                Picker("Popover background", selection: $popoverMaterial) {
+                    Text("Liquid Glass").tag("glass")
+                    Text("Translucent").tag("translucent")
+                    Text("Solid").tag("solid")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
             }
 
             Section("Menu bar button") {

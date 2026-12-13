@@ -10,6 +10,7 @@ struct MainView: View {
     @AppStorage("showAirQuality") private var showAirQuality = DefaultSettings.showAirQuality
     @AppStorage("accent") private var accent = DefaultSettings.accent
     @AppStorage("themeOverride") private var themeOverride = DefaultSettings.themeOverride
+    @AppStorage("popoverMaterial") private var popoverMaterial = DefaultSettings.popoverMaterial
     @AppStorage("city") private var cityStored = ""
     @State private var cityText = ""
     @State private var showSearch = false
@@ -137,6 +138,7 @@ struct MainView: View {
         .frame(width: popoverWidth, height: Self.popoverHeight)
         .tint(Utils.accentColor(accent))
         .preferredColorScheme(Utils.colorScheme(for: themeOverride))
+        .background(popoverBackground)
         .onAppear {
             cityText = cityStored.isEmpty ? WeatherData.shared.currentWeather.city : cityStored
         }
@@ -144,6 +146,18 @@ struct MainView: View {
             if !cityFocused {
                 cityText = WeatherData.shared.currentWeather.city
             }
+        }
+    }
+
+    @ViewBuilder
+    private var popoverBackground: some View {
+        switch popoverMaterial {
+        case "solid":
+            Color(nsColor: .windowBackgroundColor)
+        case "translucent":
+            VisualEffectView(material: .popover)
+        default:
+            Color.clear
         }
     }
 
@@ -177,3 +191,15 @@ struct MainView: View {
     }
 }
 
+
+private struct VisualEffectView: NSViewRepresentable {
+    let material: NSVisualEffectView.Material
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = .behindWindow
+        view.state = .active
+        return view
+    }
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+}

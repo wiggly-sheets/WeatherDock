@@ -10,6 +10,7 @@ struct DefaultSettings {
     static let menuBarIconType = "sf"
     static let menuBarIconColor = "mono"
     static let themeOverride = "auto"
+    static let popoverMaterial = "glass"
     static let showDescription = false
     static let showCityName = false
     static let showFeelsLike = false
@@ -38,6 +39,7 @@ struct DefaultSettings {
             "menuBarIconType": menuBarIconType,
             "menuBarIconColor": menuBarIconColor,
             "themeOverride": themeOverride,
+            "popoverMaterial": popoverMaterial,
             "showDescription": showDescription,
             "showCityName": showCityName,
             "showFeelsLike": showFeelsLike,
