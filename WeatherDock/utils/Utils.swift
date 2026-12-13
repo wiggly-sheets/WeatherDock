@@ -174,7 +174,7 @@ struct Utils {
     }
 
     static func nerdImage(code: Int, isDay: Bool) -> NSImage? {
-        guard let font = NSFont(name: "Symbols Nerd Font", size: 12) else { return nil }
+        guard let font = NSFont(name: "SymbolsNF", size: 12) ?? NSFont(name: "Symbols Nerd Font", size: 12) else { return nil }
         let text = NSAttributedString(string: nerdIcon(code: code, isDay: isDay), attributes: [.font: font])
         let size = text.size()
         let image = NSImage(size: NSSize(width: ceil(size.width), height: ceil(size.height)))

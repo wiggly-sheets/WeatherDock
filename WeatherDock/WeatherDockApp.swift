@@ -134,7 +134,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if !title.isEmpty { title += " " }
             title += "AQI \(aq.aqi)"
         }
-        if title.isEmpty { title = "--°\(Utils.getTempMeasurement())" }
+        if title.isEmpty, defaults.bool(forKey: "showTemperature") {
+            title = defaults.bool(forKey: "showTempUnit") ? "--°\(Utils.getTempMeasurement())" : "--°"
+        }
         configureMenuButton(button: button, title: title, weather: w)
     }
 
