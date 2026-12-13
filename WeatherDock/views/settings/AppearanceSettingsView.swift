@@ -16,7 +16,6 @@ struct AppearanceSettingsView: View {
     @AppStorage("showDaily") private var showDaily = DefaultSettings.showDaily
     @AppStorage("showRadar") private var showRadar = DefaultSettings.showRadar
     @AppStorage("showAirQuality") private var showAirQuality = DefaultSettings.showAirQuality
-    @AppStorage("chartMetric") private var chartMetric = DefaultSettings.chartMetric
     @AppStorage("accent") private var accent = DefaultSettings.accent
     @AppStorage("popoverWidth") private var popoverWidth = DefaultSettings.popoverWidth
 
@@ -51,11 +50,6 @@ struct AppearanceSettingsView: View {
             }
 
             Section("Charts and accent") {
-                Picker("Default chart", selection: $chartMetric) {
-                    ForEach(ChartMetric.allCases) { metric in
-                        Text(metric.label).tag(metric.rawValue)
-                    }
-                }
                 Picker("Accent", selection: $accent) {
                     ForEach(AccentName.allCases) { name in
                         Text(name.rawValue.firstCapitalized).tag(name.rawValue)

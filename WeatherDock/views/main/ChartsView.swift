@@ -13,54 +13,101 @@ enum ChartMetric: String, CaseIterable, Identifiable {
         case .uv: return "UV"
         }
     }
+    var icon: String {
+        switch self {
+        case .temperature: return "thermometer.medium"
+        case .precipitation: return "cloud.rain"
+        case .wind: return "wind"
+        case .humidity: return "humidity"
+        case .uv: return "sun.max"
+        }
+    }
 }
 
 struct ChartsView: View {
     var hourlyOverride: [HourData]? = nil
     var chartTitle: String = "Forecast charts"
-    @AppStorage("chartMetric") private var metricRaw = DefaultSettings.chartMetric
+    @AppStorage("chartMetric") private var legacyMetricRaw = DefaultSettings.chartMetric
+    @AppStorage("chartMetricsCSV") private var metricsCSV = ""
     @AppStorage("accent") private var accent = DefaultSettings.accent
     @State private var selectedDate: Date?
+
+    private var selectedMetrics: [ChartMetric] {
+        let stored = metricsCSV.split(separator: ",").compactMap { ChartMetric(rawValue: String($0)) }
+        let chosen = stored.isEmpty ? [ChartMetric(rawValue: legacyMetricRaw) ?? .temperature] : stored
+        return ChartMetric.allCases.filter { chosen.contains($0) }
+    }
+
+    private func toggleMetric(_ metric: ChartMetric) {
+        var set = Set(selectedMetrics)
+        if set.contains(metric) {
+            if set.count > 1 { set.remove(metric) }
+        } else {
+            set.insert(metric)
+        }
+        metricsCSV = ChartMetric.allCases.filter { set.contains($0) }.map(\.rawValue).joined(separator: ",")
+    }
+
+    private func metricColor(_ metric: ChartMetric) -> Color {
+        switch metric {
+        case .temperature: return Utils.accentColor(accent)
+        case .precipitation: return .blue
+        case .wind: return .teal
+        case .humidity: return .indigo
+        case .uv: return .orange
+        }
+    }
 
     var body: some View {
         let data = hourlyOverride ?? WeatherData.shared.hourlyNext(48)
         let tz = WeatherData.shared.utcOffset
-        let metric = ChartMetric(rawValue: metricRaw) ?? .temperature
+        let metrics = selectedMetrics
         VStack(alignment: .leading, spacing: 8) {
             Text(chartTitle)
                 .font(.headline)
                 .padding(.horizontal, 14)
-            Picker("Metric", selection: $metricRaw) {
-                ForEach(ChartMetric.allCases) { m in
-                    Text(m.label).tag(m.rawValue)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(ChartMetric.allCases) { metric in
+                        metricChip(metric, active: metrics.contains(metric))
+                    }
                 }
+                .padding(.horizontal, 14)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 14)
 
             if data.isEmpty {
                 ContentUnavailableView("No chart data", systemImage: "chart.line.uptrend.xyaxis")
                     .frame(height: 120)
             } else {
-                chart(for: data, metric: metric)
+                chart(for: data, metrics: metrics)
                     .frame(height: 150)
                     .padding(.horizontal, 48)
+                if metrics.count > 1 {
+                    Text("Series scaled to own range — tap chart for exact values")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 14)
+                }
                 if let selected = selectedHour(data) {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 12) {
                             Text(Utils.getLongTimefromUnix(dt: selected.dt, timezone: tz)).lineLimit(1)
                             Text(Utils.displayTempString(selected.temperatureC)).fontWeight(.semibold).lineLimit(1)
-                            if metric != .temperature {
-                                Text(selectionLabel(selected, metric)).fontWeight(.semibold).lineLimit(1)
+                            if !metrics.contains(.temperature), let first = metrics.first {
+                                Text(selectionLabel(selected, first)).fontWeight(.semibold).lineLimit(1)
                             }
                         }
-                        HStack(spacing: 12) {
-                            Label("\(selected.precipitationProbability)%", systemImage: "drop.fill").foregroundStyle(.secondary).lineLimit(1)
-                            Label(Utils.displayWind(selected.windKmh), systemImage: "wind").foregroundStyle(.secondary).lineLimit(1)
-                            Label("UV \(String(format: "%.1f", selected.uvIndex))", systemImage: "sun.max").foregroundStyle(.secondary).lineLimit(1)
-                            Label("\(selected.humidity)%", systemImage: "humidity").foregroundStyle(.secondary).lineLimit(1)
+                        let extras = metrics.filter { $0 != .temperature }
+                        if !extras.isEmpty {
+                            HStack(spacing: 12) {
+                                ForEach(extras) { metric in
+                                    Label(selectionLabel(selected, metric), systemImage: metric.icon)
+                                        .foregroundStyle(metricColor(metric))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.75)
+                                }
+                            }
                         }
                     }
                     .font(.caption)
@@ -72,44 +119,74 @@ struct ChartsView: View {
         .padding(.vertical, 4)
     }
 
+
+    @ViewBuilder
+    private func metricChip(_ metric: ChartMetric, active: Bool) -> some View {
+        let label = Label(metric.label, systemImage: metric.icon)
+        let accessibility = "\(metric.label), \(active ? "on" : "off")"
+        if active {
+            Button { toggleMetric(metric) } label: { label }
+                .buttonStyle(.borderedProminent)
+                .tint(metricColor(metric))
+                .controlSize(.small)
+                .accessibilityLabel(accessibility)
+        } else {
+            Button { toggleMetric(metric) } label: { label }
+                .buttonStyle(.bordered)
+                .tint(metricColor(metric))
+                .controlSize(.small)
+                .accessibilityLabel(accessibility)
+        }
+    }
+
     private func selectedHour(_ data: [HourData]) -> HourData? {
         guard let date = selectedDate else { return data.first }
         return data.min(by: { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) })
     }
 
+    private func rawValue(_ hour: HourData, _ metric: ChartMetric) -> Double {
+        switch metric {
+        case .temperature: return Double(Utils.displayTemp(hour.temperatureC))
+        case .precipitation: return Double(hour.precipitationProbability)
+        case .wind: return displayWindValue(hour.windKmh)
+        case .humidity: return Double(hour.humidity)
+        case .uv: return hour.uvIndex
+        }
+    }
+
+    private func normalizedValue(_ hour: HourData, _ metric: ChartMetric, ranges: [ChartMetric: (min: Double, max: Double)]) -> Double {
+        guard let range = ranges[metric] else { return 0 }
+        let span = range.max - range.min
+        return span > 0 ? (rawValue(hour, metric) - range.min) / span * 100 : 50
+    }
+
     @ViewBuilder
-    private func chart(for data: [HourData], metric: ChartMetric) -> some View {
-        let accentColor = Utils.accentColor(accent)
-        Chart(data) { hour in
-            switch metric {
-            case .temperature:
-                AreaMark(x: .value("Time", hour.date), y: .value("Temp", Utils.displayTemp(hour.temperatureC)))
-                    .foregroundStyle(accentColor.opacity(0.25))
-                LineMark(x: .value("Time", hour.date), y: .value("Temp", Utils.displayTemp(hour.temperatureC)))
-                    .foregroundStyle(accentColor)
-                BarMark(x: .value("Time", hour.date), y: .value("Precip %", hour.precipitationProbability))
-                    .foregroundStyle(Color.blue.opacity(0.18))
-            case .precipitation:
-                BarMark(x: .value("Time", hour.date), y: .value("Chance %", hour.precipitationProbability))
-                    .foregroundStyle(Color.blue.opacity(0.7))
-                    .cornerRadius(2)
-                LineMark(x: .value("Time", hour.date), y: .value("Amount mm", hour.precipitationMm))
-                    .foregroundStyle(Color.cyan)
-            case .wind:
-                AreaMark(x: .value("Time", hour.date), y: .value("Wind", displayWindValue(hour.windKmh)))
-                    .foregroundStyle(accentColor.opacity(0.25))
-                LineMark(x: .value("Time", hour.date), y: .value("Wind", displayWindValue(hour.windKmh)))
-                    .foregroundStyle(accentColor)
-            case .humidity:
-                AreaMark(x: .value("Time", hour.date), y: .value("Humidity %", hour.humidity))
-                    .foregroundStyle(Color.teal.opacity(0.25))
-                LineMark(x: .value("Time", hour.date), y: .value("Humidity %", hour.humidity))
-                    .foregroundStyle(Color.teal)
-            case .uv:
-                AreaMark(x: .value("Time", hour.date), y: .value("UV", hour.uvIndex))
-                    .foregroundStyle(Color.orange.opacity(0.25))
-                LineMark(x: .value("Time", hour.date), y: .value("UV", hour.uvIndex))
-                    .foregroundStyle(Color.orange)
+    private func chart(for data: [HourData], metrics: [ChartMetric]) -> some View {
+        let ranges: [ChartMetric: (min: Double, max: Double)] = Dictionary(uniqueKeysWithValues: metrics.map { metric in
+            let values = data.map { rawValue($0, metric) }
+            return (metric, (values.min() ?? 0, values.max() ?? 1))
+        })
+        Chart {
+            ForEach(metrics) { metric in
+                ForEach(data) { hour in
+                    let color = metricColor(metric)
+                    switch metric {
+                    case .precipitation:
+                        BarMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, metric, ranges: ranges)))
+                            .foregroundStyle(color.opacity(0.75))
+                            .cornerRadius(2)
+                    case .temperature:
+                        AreaMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, metric, ranges: ranges)))
+                            .foregroundStyle(color.opacity(0.18))
+                        LineMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, metric, ranges: ranges)))
+                            .foregroundStyle(color)
+                    default:
+                        AreaMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, metric, ranges: ranges)))
+                            .foregroundStyle(color.opacity(0.15))
+                        LineMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, metric, ranges: ranges)))
+                            .foregroundStyle(color)
+                    }
+                }
             }
             if let selected = selectedHour(data) {
                 RuleMark(x: .value("Time", selected.date))
@@ -117,6 +194,7 @@ struct ChartsView: View {
             }
         }
         .chartXSelection(value: $selectedDate)
+        .chartYScale(domain: 0...100)
         .chartXAxis {
             AxisMarks(values: .stride(by: .hour, count: 6)) { value in
                 AxisGridLine()
@@ -126,7 +204,6 @@ struct ChartsView: View {
         .chartYAxis {
             AxisMarks(position: .leading) { _ in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
-                AxisValueLabel()
             }
         }
     }
@@ -147,14 +224,6 @@ struct ChartsView: View {
         case .humidity: return "\(hour.humidity)%"
         case .uv: return String(format: "%.1f", hour.uvIndex)
         }
-    }
-
-    private func annotationAlignment(for selected: HourData, in data: [HourData]) -> Alignment {
-        guard let first = data.first?.date, let last = data.last?.date, last > first else { return .center }
-        let fraction = selected.date.timeIntervalSince(first) / last.timeIntervalSince(first)
-        if fraction > 0.66 { return .trailing }
-        if fraction < 0.33 { return .leading }
-        return .center
     }
 
     @ViewBuilder
@@ -186,4 +255,3 @@ struct ChartsView: View {
         }
     }
 }
-
