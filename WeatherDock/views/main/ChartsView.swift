@@ -83,8 +83,8 @@ struct ChartsView: View {
                 chart(for: data, metrics: metrics)
                     .frame(maxWidth: .infinity, minHeight: 150, maxHeight: 150)
                     .padding(.horizontal, 48)
-                if metrics.count > 1 {
-                    Text("Series scaled to own range — tap chart for exact values")
+                if metrics.count > 1, let anchor = metrics.first(where: { $0 != .precipitation }) {
+                    Text("Shaded: \(anchor.label) · series scaled to own range — tap chart for exact values")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 14)
@@ -93,8 +93,9 @@ struct ChartsView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 12) {
                             Text(Utils.getLongTimefromUnix(dt: selected.dt, timezone: tz)).lineLimit(1)
-                            Text(Utils.displayTempString(selected.temperatureC)).fontWeight(.semibold).lineLimit(1)
-                            if !metrics.contains(.temperature), let first = metrics.first {
+                            if metrics.contains(.temperature) {
+                                Text(Utils.displayTempString(selected.temperatureC)).fontWeight(.semibold).lineLimit(1)
+                            } else if let first = metrics.first {
                                 Text(selectionLabel(selected, first)).fontWeight(.semibold).lineLimit(1)
                             }
                         }
@@ -158,7 +159,7 @@ struct ChartsView: View {
     private func normalizedValue(_ hour: HourData, _ metric: ChartMetric, ranges: [ChartMetric: (min: Double, max: Double)]) -> Double {
         guard let range = ranges[metric] else { return 0 }
         let span = range.max - range.min
-        return span > 0 ? (rawValue(hour, metric) - range.min) / span * 100 : 50
+        return span > 0 ? (rawValue(hour, metric) - range.min) / span * 100 : (metric == .precipitation ? 0 : 50)
     }
 
     @ViewBuilder
@@ -167,25 +168,26 @@ struct ChartsView: View {
             let values = data.map { rawValue($0, metric) }
             return (metric, (values.min() ?? 0, values.max() ?? 1))
         })
+        let anchor = metrics.first { $0 != .precipitation }
         Chart {
-            ForEach(metrics) { metric in
+            if let anchor {
                 ForEach(data) { hour in
-                    let color = metricColor(metric)
-                    let value = normalizedValue(hour, metric, ranges: ranges)
-                    if metric == .precipitation {
-                        BarMark(x: .value("Time", hour.date), y: .value("Value", value))
-                            .foregroundStyle(color.opacity(0.55))
-                            .cornerRadius(2)
-                    } else if metrics.count == 1 {
-                        AreaMark(x: .value("Time", hour.date), y: .value("Value", value))
-                            .foregroundStyle(color.opacity(0.18))
-                        LineMark(x: .value("Time", hour.date), y: .value("Value", value))
-                            .foregroundStyle(color)
-                    } else {
-                        LineMark(x: .value("Time", hour.date), y: .value("Value", value))
-                            .foregroundStyle(color)
-                            .lineStyle(StrokeStyle(lineWidth: 2))
-                    }
+                    AreaMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, anchor, ranges: ranges)))
+                        .foregroundStyle(metricColor(anchor).opacity(0.18))
+                }
+            }
+            if metrics.contains(.precipitation) {
+                ForEach(data) { hour in
+                    BarMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, .precipitation, ranges: ranges)))
+                        .foregroundStyle(metricColor(.precipitation).opacity(0.45))
+                        .cornerRadius(2)
+                }
+            }
+            ForEach(metrics.filter { $0 != .precipitation }) { metric in
+                ForEach(data) { hour in
+                    LineMark(x: .value("Time", hour.date), y: .value("Value", normalizedValue(hour, metric, ranges: ranges)))
+                        .foregroundStyle(metricColor(metric))
+                        .lineStyle(StrokeStyle(lineWidth: 2))
                 }
             }
             if let selected = selectedHour(data) {
