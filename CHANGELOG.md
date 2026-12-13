@@ -6,6 +6,8 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+## [3.1.4] - 2026-12-13
+
 ### Added
 
 - Theme override in Settings: Auto, Light or Dark.
