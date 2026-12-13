@@ -45,17 +45,21 @@ struct ChartsView: View {
             } else {
                 chart(for: data, metric: ChartMetric(rawValue: metricRaw) ?? .temperature)
                     .frame(height: 150)
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 48)
                 if let selected = selectedHour(data) {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 12) {
                             Text(Utils.getLongTimefromUnix(dt: selected.dt, timezone: tz)).lineLimit(1)
                             Text(Utils.displayTempString(selected.temperatureC)).fontWeight(.semibold).lineLimit(1)
+                            if metric != .temperature {
+                                Text(selectionLabel(selected, metric)).fontWeight(.semibold).lineLimit(1)
+                            }
                         }
                         HStack(spacing: 12) {
                             Label("\(selected.precipitationProbability)%", systemImage: "drop.fill").foregroundStyle(.secondary).lineLimit(1)
                             Label(Utils.displayWind(selected.windKmh), systemImage: "wind").foregroundStyle(.secondary).lineLimit(1)
                             Label("UV \(String(format: "%.1f", selected.uvIndex))", systemImage: "sun.max").foregroundStyle(.secondary).lineLimit(1)
+                            Label("\(selected.humidity)%", systemImage: "humidity").foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                     .font(.caption)
@@ -109,13 +113,6 @@ struct ChartsView: View {
             if let selected = selectedHour(data) {
                 RuleMark(x: .value("Time", selected.date))
                     .foregroundStyle(.secondary.opacity(0.6))
-                    .annotation(position: .top, alignment: annotationAlignment(for: selected, in: data), spacing: 4) {
-                        Text(selectionLabel(selected, metric))
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
-                    }
             }
         }
         .chartXSelection(value: $selectedDate)

@@ -183,7 +183,7 @@ struct Utils {
             if !loggedNerdFailure { loggedNerdFailure = true; NSLog("WD nerdImage: bundled font file unavailable") }
             return nil
         }
-        let ctFont = CTFontCreateWithGraphicsFont(cgFont, 13, nil, nil)
+        let ctFont = CTFontCreateWithGraphicsFont(cgFont, 16, nil, nil)
         let attrs: NSDictionary = [kCTFontAttributeName: ctFont]
         guard let attrStr = CFAttributedStringCreate(nil, nerdIcon(code: code, isDay: isDay) as CFString, attrs) else { return nil }
         let line = CTLineCreateWithAttributedString(attrStr)
