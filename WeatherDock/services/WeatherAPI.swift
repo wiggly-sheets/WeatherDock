@@ -193,7 +193,6 @@ private struct ForecastResponse: Decodable {
         var time: Int?
         var temperature_2m: Double?
         var relative_humidity_2m: Double?
-        var apparent_temperature: Double?
         var dew_point_2m: Double?
         var is_day: Int?
         var precipitation: Double?
@@ -221,8 +220,6 @@ private struct ForecastResponse: Decodable {
         var weather_code: [Int?]?
         var temperature_2m_max: [Double?]?
         var temperature_2m_min: [Double?]?
-        var apparent_temperature_max: [Double?]?
-        var apparent_temperature_min: [Double?]?
         var sunrise: [Int?]?
         var sunset: [Int?]?
         var uv_index_max: [Double?]?
