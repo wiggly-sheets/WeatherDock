@@ -179,11 +179,20 @@ struct RadarView: View {
         let latRad = lat * .pi / 180
         let y = Int(floor((1 - log(tan(latRad) + 1 / cos(latRad)) / .pi) / 2 * n))
         let urls = maps.frames.map { URL(string: "\(maps.host)\($0.path)/256/\(z)/\(x)/\(y)/2/1_1.png") }.compactMap { $0 }
+        RadarDebug.log("prefetch start n=\(urls.count) x=\(x) y=\(y)")
         await withTaskGroup(of: Void.self) { group in
             for url in urls {
-                group.addTask { _ = try? await URLSession.shared.data(from: url) }
+                group.addTask {
+                    do {
+                        let (data, response) = try await URLSession.shared.data(from: url)
+                        RadarDebug.log("prefetch ok status=\((response as? HTTPURLResponse)?.statusCode ?? -1) bytes=\(data.count) url=\(url.absoluteString)")
+                    } catch {
+                        RadarDebug.log("prefetch fail err=\(error) url=\(url.absoluteString)")
+                    }
+                }
             }
         }
+        RadarDebug.log("prefetch done")
     }
 
     private func togglePlay() {
@@ -342,16 +351,11 @@ private final class RadarTileOverlay: MKTileOverlay {
     }
 
     private static var loggedFirstCall = false
+    private static var probed = false
 
     override func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) {
         if !Self.loggedFirstCall { Self.loggedFirstCall = true; RadarDebug.log("rain loadTile first z=\(path.z) x=\(path.x) y=\(path.y) host=\(host) path=\(self.path)") }
-        if Self.loggedFirstCall {
-            let gibsURL = URL(string: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-East_ABI_GeoColor/default/GoogleMapsCompatible_Level7/7/48/30.png")!
-            URLSession.shared.dataTask(with: gibsURL) { data, response, error in
-                RadarDebug.log("AB gibs status=\((response as? HTTPURLResponse)?.statusCode ?? -1) bytes=\(data?.count ?? -1) err=\(String(describing: error))")
-            }.resume()
-            RadarDebug.log("AB fired")
-        }
+
         let shift = max(0, path.z - 7)
         let z = path.z - shift
         let x = path.x >> shift
@@ -360,7 +364,32 @@ private final class RadarTileOverlay: MKTileOverlay {
             result(nil, URLError(.badURL))
             return
         }
-        URLSession.shared.dataTask(with: url) { data, response, error in
+        if !Self.probed {
+            Self.probed = true
+            RadarDebug.log("PROBE start url=\(url.absoluteString)")
+            let cfg = URLSessionConfiguration.default
+            cfg.timeoutIntervalForRequest = 15
+            cfg.timeoutIntervalForResource = 20
+            cfg.httpMaximumConnectionsPerHost = 10
+            let probeSession = URLSession(configuration: cfg)
+            probeSession.dataTask(with: url) { data, response, error in
+                RadarDebug.log("PROBE-A customSession status=\((response as? HTTPURLResponse)?.statusCode ?? -1) bytes=\(data?.count ?? -1) err=\(String(describing: error))")
+            }.resume()
+            Task {
+                do {
+                    let (data, response) = try await URLSession.shared.data(from: url)
+                    RadarDebug.log("PROBE-B asyncShared status=\((response as? HTTPURLResponse)?.statusCode ?? -1) bytes=\(data.count)")
+                } catch {
+                    RadarDebug.log("PROBE-B asyncShared fail err=\(error)")
+                }
+            }
+            if let apiURL = URL(string: "https://api.rainviewer.com\(self.path)/256/\(z)/\(x)/\(y)/2/1_1.png") {
+                URLSession.shared.dataTask(with: apiURL) { data, response, error in
+                    RadarDebug.log("PROBE-C apiHost status=\((response as? HTTPURLResponse)?.statusCode ?? -1) bytes=\(data?.count ?? -1) err=\(String(describing: error)) url=\(apiURL.absoluteString)")
+                }.resume()
+            }
+        }
+        let task = URLSession.shared.dataTask(with: url) { data, response, error in
             let status = (response as? HTTPURLResponse)?.statusCode ?? -1
             RadarDebug.log("rain tile z=\(z) status=\(status) bytes=\(data?.count ?? -1) err=\(String(describing: error)) shift=\(shift)")
             guard let data, error == nil else {
@@ -372,7 +401,13 @@ private final class RadarTileOverlay: MKTileOverlay {
             } else {
                 result(GIBSTileOverlay.croppedPNG(data, path: path, shift: shift), nil)
             }
-        }.resume()
+        }
+        task.resume()
+        if Self.loggedFirstCall && z == path.z {
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3) {
+                RadarDebug.log("rain task state after3s=\(task.state.rawValue)")
+            }
+        }
     }
 }
 
