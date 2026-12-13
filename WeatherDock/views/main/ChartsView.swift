@@ -16,16 +16,18 @@ enum ChartMetric: String, CaseIterable, Identifiable {
 }
 
 struct ChartsView: View {
+    var hourlyOverride: [HourData]? = nil
+    var chartTitle: String = "Forecast charts"
     @AppStorage("chartMetric") private var metricRaw = DefaultSettings.chartMetric
     @AppStorage("accent") private var accent = DefaultSettings.accent
     @State private var selectedDate: Date?
 
     var body: some View {
-        let data = WeatherData.shared.hourlyNext(48)
+        let data = hourlyOverride ?? WeatherData.shared.hourlyNext(48)
         let tz = WeatherData.shared.utcOffset
         let metric = ChartMetric(rawValue: metricRaw) ?? .temperature
         VStack(alignment: .leading, spacing: 8) {
-            Text("Forecast charts")
+            Text(chartTitle)
                 .font(.headline)
                 .padding(.horizontal, 14)
             Picker("Metric", selection: $metricRaw) {
@@ -65,7 +67,7 @@ struct ChartsView: View {
                     .padding(.horizontal, 14)
                 }
             }
-            dailyRangeChart()
+            if hourlyOverride == nil { dailyRangeChart() }
         }
         .padding(.vertical, 4)
     }

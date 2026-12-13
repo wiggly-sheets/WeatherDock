@@ -22,6 +22,7 @@ final class WeatherData {
     var isLoading = false
     var errorMessage: String?
     var lastUpdated: Date?
+    var selectedDayIndex: Int?
     var savedLocations: [SavedLocation] = [] { didSet { persistSavedLocations() } }
     var latitude = 52.52
     var longitude = 13.41

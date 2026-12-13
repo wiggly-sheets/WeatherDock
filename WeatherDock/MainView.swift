@@ -87,6 +87,10 @@ struct MainView: View {
                         .padding(.bottom, 4)
                 }
 
+                if let idx = WeatherData.shared.selectedDayIndex,
+                   WeatherData.shared.daily.indices.contains(idx) {
+                    DayDetailView(day: WeatherData.shared.daily[idx], index: idx, timezone: WeatherData.shared.utcOffset)
+                } else {
                 CurrentWeatherView()
 
                 if showAirQuality {
@@ -112,6 +116,7 @@ struct MainView: View {
                 if showDaily {
                     Divider().padding(.horizontal, 14)
                     DailyForecastView()
+                }
                 }
 
                 Spacer(minLength: 8)
