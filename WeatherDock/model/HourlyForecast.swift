@@ -4,6 +4,7 @@ struct HourData: Identifiable {
     var id = UUID()
     var dt = 0.0
     var temperatureC = 0.0
+    var apparentTemperatureC = 0.0
     var precipitationProbability = 0
     var precipitationMm = 0.0
     var icon = "cloud.sun"
