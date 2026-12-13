@@ -345,6 +345,13 @@ private final class RadarTileOverlay: MKTileOverlay {
 
     override func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) {
         if !Self.loggedFirstCall { Self.loggedFirstCall = true; RadarDebug.log("rain loadTile first z=\(path.z) x=\(path.x) y=\(path.y) host=\(host) path=\(self.path)") }
+        if Self.loggedFirstCall {
+            let gibsURL = URL(string: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-East_ABI_GeoColor/default/GoogleMapsCompatible_Level7/7/48/30.png")!
+            URLSession.shared.dataTask(with: gibsURL) { data, response, error in
+                RadarDebug.log("AB gibs status=\((response as? HTTPURLResponse)?.statusCode ?? -1) bytes=\(data?.count ?? -1) err=\(String(describing: error))")
+            }.resume()
+            RadarDebug.log("AB fired")
+        }
         let shift = max(0, path.z - 7)
         let z = path.z - shift
         let x = path.x >> shift
@@ -434,18 +441,21 @@ private final class GIBSTileOverlay: MKTileOverlay {
 
 
 private enum RadarDebug {
-    private static let lock = NSLock()
+    private static let queue = DispatchQueue(label: "wd-radar-debug")
+    private static var handle: FileHandle?
     static func log(_ message: String) {
-        lock.lock(); defer { lock.unlock() }
-        guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-        let url = dir.appendingPathComponent("wd-radar.log")
-        let line = "\(Date()) \(message)\n"
-        if let handle = try? FileHandle(forWritingTo: url) {
-            handle.seekToEndOfFile()
-            if let data = line.data(using: .utf8) { handle.write(data) }
-            try? handle.close()
-        } else {
-            try? line.write(to: url, atomically: true, encoding: .utf8)
+        queue.async {
+            if handle == nil {
+                guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+                let url = dir.appendingPathComponent("wd-radar.log")
+                if !FileManager.default.fileExists(atPath: url.path) {
+                    FileManager.default.createFile(atPath: url.path, contents: nil)
+                }
+                handle = try? FileHandle(forWritingTo: url)
+                handle?.seekToEndOfFile()
+            }
+            let line = "\(Date()) \(message)\n"
+            if let data = line.data(using: .utf8) { handle?.write(data) }
         }
     }
 }
