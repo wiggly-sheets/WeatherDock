@@ -43,6 +43,20 @@ final class WeatherData {
         }
     }
 
+    func removeSavedLocation(_ location: SavedLocation) {
+        savedLocations.removeAll { $0.id == location.id }
+        if abs(latitude - location.latitude) < 0.05, abs(longitude - location.longitude) < 0.05 {
+            getDataBy = GetDataBy.location.rawValue
+            LocationManager.shared.requestLocation()
+        }
+    }
+
+    func removeAllSavedLocations() {
+        savedLocations = []
+        getDataBy = GetDataBy.location.rawValue
+        LocationManager.shared.requestLocation()
+    }
+
     func addSavedLocation(_ location: SavedLocation) {
         var list = savedLocations.filter { abs($0.latitude - location.latitude) > 0.05 || abs($0.longitude - location.longitude) > 0.05 }
         list.insert(location, at: 0)

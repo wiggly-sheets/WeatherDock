@@ -31,10 +31,20 @@ struct MainView: View {
                             Divider()
                             Section("Saved Locations") {
                                 ForEach(WeatherData.shared.savedLocations) { loc in
-                                    Button { selectSaved(loc) } label: {
+                                    Menu {
+                                        Button { selectSaved(loc) } label: {
+                                            Label("Show", systemImage: "mappin")
+                                        }
+                                        Button(role: .destructive) { WeatherData.shared.removeSavedLocation(loc) } label: {
+                                            Label("Remove Saved Location", systemImage: "trash")
+                                        }
+                                    } label: {
                                         Label(loc.name, systemImage: isCurrent(loc) ? "checkmark" : "mappin")
                                     }
                                 }
+                            }
+                            Button(role: .destructive) { WeatherData.shared.removeAllSavedLocations() } label: {
+                                Label("Remove All Saved Locations", systemImage: "trash.slash")
                             }
                         }
                         Divider()
