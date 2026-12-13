@@ -50,7 +50,7 @@ enum WeatherAPI {
         let url = components("https://api.open-meteo.com/v1/forecast", [
             ("latitude", "\(latitude)"), ("longitude", "\(longitude)"),
             ("current", "temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,is_day,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m"),
-            ("hourly", "temperature_2m,precipitation_probability,precipitation,weather_code,is_day,relative_humidity_2m,wind_speed_10m,uv_index"),
+            ("hourly", "temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,is_day,relative_humidity_2m,wind_speed_10m,uv_index"),
             ("daily", "weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max"),
             ("timezone", "auto"), ("timeformat", "unixtime"),
             ("temperature_unit", "celsius"), ("wind_speed_unit", "kmh"), ("precipitation_unit", "mm"),
@@ -94,6 +94,7 @@ enum WeatherAPI {
                 var hour = HourData()
                 hour.dt = Double(h.time[i])
                 hour.temperatureC = h.temperature_2m?[i] ?? 0
+                hour.apparentTemperatureC = h.apparent_temperature?[i] ?? hour.temperatureC
                 hour.precipitationProbability = Int(h.precipitation_probability?[i] ?? 0)
                 hour.precipitationMm = h.precipitation?[i] ?? 0
                 hour.weatherCode = code
