@@ -179,20 +179,11 @@ struct RadarView: View {
         let latRad = lat * .pi / 180
         let y = Int(floor((1 - log(tan(latRad) + 1 / cos(latRad)) / .pi) / 2 * n))
         let urls = maps.frames.map { URL(string: "\(maps.host)\($0.path)/256/\(z)/\(x)/\(y)/2/1_1.png") }.compactMap { $0 }
-        RadarDebug.log("prefetch start n=\(urls.count) x=\(x) y=\(y)")
         await withTaskGroup(of: Void.self) { group in
             for url in urls {
-                group.addTask {
-                    do {
-                        let (data, response) = try await URLSession.shared.data(from: url)
-                        RadarDebug.log("prefetch ok status=\((response as? HTTPURLResponse)?.statusCode ?? -1) bytes=\(data.count) url=\(url.absoluteString)")
-                    } catch {
-                        RadarDebug.log("prefetch fail err=\(error) url=\(url.absoluteString)")
-                    }
-                }
+                group.addTask { _ = try? await URLSession.shared.data(from: url) }
             }
         }
-        RadarDebug.log("prefetch done")
     }
 
     private func togglePlay() {
@@ -351,7 +342,6 @@ private final class RadarTileOverlay: MKTileOverlay {
     }
 
     private static var loggedFirstCall = false
-    private static var probed = false
 
     override func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) {
         if !Self.loggedFirstCall { Self.loggedFirstCall = true; RadarDebug.log("rain loadTile first z=\(path.z) x=\(path.x) y=\(path.y) host=\(host) path=\(self.path)") }
@@ -360,34 +350,9 @@ private final class RadarTileOverlay: MKTileOverlay {
         let z = path.z - shift
         let x = path.x >> shift
         let y = path.y >> shift
-        guard let url = URL(string: "\(host)\(path)/256/\(z)/\(x)/\(y)/2/1_1.png") else {
+        guard let url = URL(string: "\(host)\(self.path)/256/\(z)/\(x)/\(y)/2/1_1.png") else {
             result(nil, URLError(.badURL))
             return
-        }
-        if !Self.probed {
-            Self.probed = true
-            RadarDebug.log("PROBE start url=\(url.absoluteString)")
-            let cfg = URLSessionConfiguration.default
-            cfg.timeoutIntervalForRequest = 15
-            cfg.timeoutIntervalForResource = 20
-            cfg.httpMaximumConnectionsPerHost = 10
-            let probeSession = URLSession(configuration: cfg)
-            probeSession.dataTask(with: url) { data, response, error in
-                RadarDebug.log("PROBE-A customSession status=\((response as? HTTPURLResponse)?.statusCode ?? -1) bytes=\(data?.count ?? -1) err=\(String(describing: error))")
-            }.resume()
-            Task {
-                do {
-                    let (data, response) = try await URLSession.shared.data(from: url)
-                    RadarDebug.log("PROBE-B asyncShared status=\((response as? HTTPURLResponse)?.statusCode ?? -1) bytes=\(data.count)")
-                } catch {
-                    RadarDebug.log("PROBE-B asyncShared fail err=\(error)")
-                }
-            }
-            if let apiURL = URL(string: "https://api.rainviewer.com\(self.path)/256/\(z)/\(x)/\(y)/2/1_1.png") {
-                URLSession.shared.dataTask(with: apiURL) { data, response, error in
-                    RadarDebug.log("PROBE-C apiHost status=\((response as? HTTPURLResponse)?.statusCode ?? -1) bytes=\(data?.count ?? -1) err=\(String(describing: error)) url=\(apiURL.absoluteString)")
-                }.resume()
-            }
         }
         let task = URLSession.shared.dataTask(with: url) { data, response, error in
             let status = (response as? HTTPURLResponse)?.statusCode ?? -1
@@ -403,11 +368,6 @@ private final class RadarTileOverlay: MKTileOverlay {
             }
         }
         task.resume()
-        if Self.loggedFirstCall && z == path.z {
-            DispatchQueue.global().asyncAfter(deadline: .now() + 3) {
-                RadarDebug.log("rain task state after3s=\(task.state.rawValue)")
-            }
-        }
     }
 }
 
