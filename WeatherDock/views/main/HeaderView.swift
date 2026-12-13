@@ -34,17 +34,14 @@ struct HeaderView: View {
             .buttonStyle(.glass)
             .help("Settings (⌘,)")
             .accessibilityLabel("Settings")
-            Menu {
-                Button("Refresh", systemImage: "arrow.clockwise") { WeatherData.shared.refreshCurrentWeatherData() }
-                Button("Settings…", systemImage: "gearshape") { openSettings() }
-                Divider()
-                Button("Quit WeatherDock", systemImage: "power") { NSApplication.shared.terminate(nil) }
+            Button {
+                NSApplication.shared.terminate(nil)
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Image(systemName: "power")
             }
-            .menuStyle(.borderlessButton)
-            .help("More")
-            .accessibilityLabel("More actions")
+            .buttonStyle(.glass)
+            .help("Quit (⌘Q)")
+            .accessibilityLabel("Quit WeatherDock")
         }
         .padding(.horizontal, 14)
         .padding(.top, 12)

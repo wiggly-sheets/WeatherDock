@@ -154,9 +154,9 @@ struct ChartsView: View {
             let values = data.map { rawValue($0, metric) }
             return (metric, (values.min() ?? 0, values.max() ?? 1))
         })
-        let rowHeight: CGFloat = metrics.count == 1 ? 150 : 64
+        let rowHeight: CGFloat = metrics.count == 1 ? 150 : 72
         let selected = selectedHour(data)
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(metrics) { metric in
                 let colour = metricColor(metric)
                 VStack(alignment: .leading, spacing: 2) {
@@ -209,13 +209,16 @@ struct ChartsView: View {
                     .chartYAxis {
                         AxisMarks(position: .leading) { _ in
                             AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
-                            AxisValueLabel()
                         }
                     }
                     .font(.caption2)
                     .frame(maxWidth: .infinity)
                     .frame(height: rowHeight)
                 }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+                .clipped()
             }
         }
         .padding(.horizontal, 14)

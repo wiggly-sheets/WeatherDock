@@ -6,6 +6,19 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+### Added
+
+- Theme override in Settings: Auto, Light or Dark.
+
+### Fixed
+
+- Satellite-only radar mode no longer shows the rain animation controls; it is labelled as latest satellite imagery.
+- Multiple chart metrics are visually separated into individual cards so series cannot overlap.
+- Daily forecast high temperature now reads “56°” instead of “°56”.
+- Opening the popover via accessibility activation no longer crashes on a nil current event.
+- Header overflow menu replaced by a separate Quit button.
+
+
 ## [3.1.3] - 2026-12-13
 
 ### Fixed

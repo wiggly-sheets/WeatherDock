@@ -9,6 +9,7 @@ struct MainView: View {
     @AppStorage("showRadar") private var showRadar = DefaultSettings.showRadar
     @AppStorage("showAirQuality") private var showAirQuality = DefaultSettings.showAirQuality
     @AppStorage("accent") private var accent = DefaultSettings.accent
+    @AppStorage("themeOverride") private var themeOverride = DefaultSettings.themeOverride
     @AppStorage("city") private var cityStored = ""
     @State private var cityText = ""
     @State private var showSearch = false
@@ -135,6 +136,7 @@ struct MainView: View {
         }
         .frame(width: popoverWidth, height: Self.popoverHeight)
         .tint(Utils.accentColor(accent))
+        .preferredColorScheme(Utils.colorScheme(for: themeOverride))
         .onAppear {
             cityText = cityStored.isEmpty ? WeatherData.shared.currentWeather.city : cityStored
         }

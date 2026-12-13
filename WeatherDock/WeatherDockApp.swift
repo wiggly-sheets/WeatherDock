@@ -165,8 +165,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     @objc private func menuButtonToggle(sender: AnyObject) {
-        let event = NSApp.currentEvent!
-        if event.type == .rightMouseUp {
+        let eventType = NSApp.currentEvent?.type
+        if eventType == .rightMouseUp {
             AppDelegate.statusItem!.menu = menu
             AppDelegate.statusItem!.button?.performClick(nil)
             AppDelegate.statusItem!.menu = nil

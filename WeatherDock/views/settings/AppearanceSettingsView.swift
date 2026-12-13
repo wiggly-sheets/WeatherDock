@@ -18,9 +18,19 @@ struct AppearanceSettingsView: View {
     @AppStorage("showAirQuality") private var showAirQuality = DefaultSettings.showAirQuality
     @AppStorage("accent") private var accent = DefaultSettings.accent
     @AppStorage("popoverWidth") private var popoverWidth = DefaultSettings.popoverWidth
+    @AppStorage("themeOverride") private var themeOverride = DefaultSettings.themeOverride
 
     var body: some View {
         Form {
+            Section("Theme") {
+                Picker("Theme", selection: $themeOverride) {
+                    Text("Auto").tag("auto")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
+                .pickerStyle(.segmented)
+            }
+
             Section("Menu bar button") {
                 Picker("Icon type", selection: $menuBarIconType) {
                     Text("SF Symbols").tag("sf")

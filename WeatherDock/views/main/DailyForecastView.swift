@@ -54,7 +54,7 @@ private struct DailyRow: View {
                     TempRangeBar(minC: day.temperatureMinC, maxC: day.temperatureMaxC, weekMin: weekMin, weekMax: weekMax)
                         .frame(maxWidth: .infinity, minHeight: 6)
                         .frame(height: 6)
-                    Text("°\(Utils.displayTemp(day.temperatureMaxC))")
+                    Text("\(Utils.displayTemp(day.temperatureMaxC))°")
                         .fontWeight(.medium)
                         .frame(width: 32, alignment: .leading)
                     Image(systemName: "chevron.right")

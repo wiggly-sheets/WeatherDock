@@ -65,6 +65,14 @@ struct Utils {
         return "\(Int(hPa.rounded())) hPa"
     }
 
+    static func colorScheme(for override: String) -> ColorScheme? {
+        switch override {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+
     static func accentColor(_ name: String) -> Color {
         switch AccentName(rawValue: name) {
         case .blue: return .blue

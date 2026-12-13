@@ -9,6 +9,7 @@ struct DefaultSettings {
     static let showTempUnit = true
     static let menuBarIconType = "sf"
     static let menuBarIconColor = "mono"
+    static let themeOverride = "auto"
     static let showDescription = false
     static let showCityName = false
     static let showFeelsLike = false
@@ -36,6 +37,7 @@ struct DefaultSettings {
             "showTempUnit": showTempUnit,
             "menuBarIconType": menuBarIconType,
             "menuBarIconColor": menuBarIconColor,
+            "themeOverride": themeOverride,
             "showDescription": showDescription,
             "showCityName": showCityName,
             "showFeelsLike": showFeelsLike,

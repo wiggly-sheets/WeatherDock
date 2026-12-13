@@ -65,7 +65,10 @@ struct RadarView: View {
             }
             .font(.caption)
             .padding(.horizontal, 14)
-            .onChange(of: showRain) { if !showRain && !showSatellite { showRain = true } }
+            .onChange(of: showRain) {
+                if !showRain && !showSatellite { showRain = true }
+                else if !showRain { stopPlay() }
+            }
             .onChange(of: showSatellite) { if !showRain && !showSatellite { showRain = true } }
 
             if let maps {
@@ -83,6 +86,7 @@ struct RadarView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .padding(.horizontal, 14)
 
+                if showRain {
                 HStack(spacing: 8) {
                     Button { togglePlay() } label: {
                         Image(systemName: isPlaying ? "pause.fill" : "play.fill")
@@ -102,6 +106,12 @@ struct RadarView: View {
                         .frame(width: 118, alignment: .trailing)
                 }
                 .padding(.horizontal, 14)
+                } else {
+                    Text("Latest satellite imagery · NASA GIBS (EOSDIS)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 14)
+                }
             } else if loadFailed {
                 VStack(spacing: 8) {
                     ContentUnavailableView("Radar unavailable", systemImage: "cloud.slash", description: Text("RainViewer frames could not be loaded."))
@@ -212,6 +222,7 @@ private struct RadarMapView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> MKMapView {
         let map = MKMapView()
+        map.delegate = context.coordinator
         map.isScrollEnabled = false
         map.isZoomEnabled = false
         map.isRotateEnabled = false
@@ -296,7 +307,14 @@ private struct RadarMapView: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    final class Coordinator {
+    final class Coordinator: NSObject, MKMapViewDelegate {
+        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            if overlay is MKTileOverlay {
+                return MKTileOverlayRenderer(overlay: overlay)
+            }
+            return MKOverlayRenderer(overlay: overlay)
+        }
+
         let annotation = MKPointAnnotation()
         var rainOverlay: RadarTileOverlay?
         var rainPath: String?
@@ -328,7 +346,10 @@ private final class RadarTileOverlay: MKTileOverlay {
             ?? URL(string: "https://tilecache.rainviewer.com")!
     }
 
+    private static var loggedFirstCall = false
+
     override func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) {
+        if !Self.loggedFirstCall { Self.loggedFirstCall = true; NSLog("WD radar rain loadTile z=%d x=%d y=%d", path.z, path.x, path.y) }
         let shift = max(0, path.z - 7)
         let z = path.z - shift
         let x = path.x >> shift
@@ -372,7 +393,10 @@ private final class GIBSTileOverlay: MKTileOverlay {
         canReplaceMapContent = false
     }
 
+    private static var loggedFirstCall = false
+
     override func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) {
+        if !Self.loggedFirstCall { Self.loggedFirstCall = true; NSLog("WD radar gibs loadTile z=%d x=%d y=%d layer=%@", path.z, path.x, path.y, layer) }
         let shift = max(0, path.z - maxNativeZ)
         let z = path.z - shift
         let x = path.x >> shift
