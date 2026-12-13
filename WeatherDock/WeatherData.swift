@@ -2,6 +2,13 @@ import Foundation
 import CoreLocation
 import Observation
 
+struct SavedLocation: Codable, Hashable, Identifiable {
+    var name: String
+    var latitude: Double
+    var longitude: Double
+    var id: String { "\(latitude),\(longitude)" }
+}
+
 @MainActor
 @Observable
 final class WeatherData {
@@ -15,13 +22,31 @@ final class WeatherData {
     var isLoading = false
     var errorMessage: String?
     var lastUpdated: Date?
+    var savedLocations: [SavedLocation] = [] { didSet { persistSavedLocations() } }
     var latitude = 52.52
     var longitude = 13.41
 
     private var timer: Timer?
     private var loadTask: Task<Void, Never>?
 
-    private init() { rescheduleTimer() }
+    private init() {
+        if let data = UserDefaults.standard.data(forKey: "savedLocations") {
+            savedLocations = (try? JSONDecoder().decode([SavedLocation].self, from: data)) ?? []
+        }
+        rescheduleTimer()
+    }
+
+    private func persistSavedLocations() {
+        if let data = try? JSONEncoder().encode(savedLocations) {
+            UserDefaults.standard.set(data, forKey: "savedLocations")
+        }
+    }
+
+    func addSavedLocation(_ location: SavedLocation) {
+        var list = savedLocations.filter { abs($0.latitude - location.latitude) > 0.05 || abs($0.longitude - location.longitude) > 0.05 }
+        list.insert(location, at: 0)
+        savedLocations = Array(list.prefix(8))
+    }
 
     var getDataBy: String {
         get { UserDefaults.standard.string(forKey: "getDataBy") ?? DefaultSettings.getDataBy }
@@ -74,6 +99,7 @@ final class WeatherData {
                     errorMessage = "City not found: \(name)"
                     return
                 }
+                addSavedLocation(SavedLocation(name: first.displayName, latitude: first.latitude, longitude: first.longitude))
                 await load(latitude: first.latitude, longitude: first.longitude, cityName: first.displayName)
             } catch {
                 errorMessage = error.localizedDescription

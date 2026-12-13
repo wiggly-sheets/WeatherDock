@@ -25,19 +25,17 @@ struct ChartsView: View {
         let tz = WeatherData.shared.utcOffset
         let metric = ChartMetric(rawValue: metricRaw) ?? .temperature
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Forecast charts")
-                    .font(.headline)
-                Spacer()
-                Picker("Metric", selection: $metricRaw) {
-                    ForEach(ChartMetric.allCases) { m in
-                        Text(m.label).tag(m.rawValue)
-                    }
+            Text("Forecast charts")
+                .font(.headline)
+                .padding(.horizontal, 14)
+            Picker("Metric", selection: $metricRaw) {
+                ForEach(ChartMetric.allCases) { m in
+                    Text(m.label).tag(m.rawValue)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 260)
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, 14)
 
             if data.isEmpty {

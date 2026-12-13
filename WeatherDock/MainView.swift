@@ -11,6 +11,7 @@ struct MainView: View {
     @AppStorage("accent") private var accent = DefaultSettings.accent
     @AppStorage("city") private var cityStored = ""
     @State private var cityText = ""
+    @State private var showSearch = false
     @FocusState private var cityFocused: Bool
 
     var body: some View {
@@ -18,25 +19,60 @@ struct MainView: View {
             VStack(spacing: 0) {
                 HeaderView()
 
-                HStack(spacing: 8) {
-                    Button {
-                        UserDefaults.standard.set(GetDataBy.location.rawValue, forKey: "getDataBy")
-                        WeatherData.shared.getAllData()
+                VStack(alignment: .leading, spacing: 6) {
+                    Menu {
+                        Button {
+                            UserDefaults.standard.set(GetDataBy.location.rawValue, forKey: "getDataBy")
+                            WeatherData.shared.getAllData()
+                        } label: {
+                            Label("My Location", systemImage: "location.fill")
+                        }
+                        if !WeatherData.shared.savedLocations.isEmpty {
+                            Divider()
+                            Section("Saved Locations") {
+                                ForEach(WeatherData.shared.savedLocations) { loc in
+                                    Button { selectSaved(loc) } label: {
+                                        Label(loc.name, systemImage: isCurrent(loc) ? "checkmark" : "mappin")
+                                    }
+                                }
+                            }
+                        }
+                        Divider()
+                        Button {
+                            showSearch = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { cityFocused = true }
+                        } label: {
+                            Label("Search city…", systemImage: "magnifyingglass")
+                        }
                     } label: {
-                        Image(systemName: "location.fill")
+                        HStack(spacing: 6) {
+                            Image(systemName: "location.fill")
+                            Text(WeatherData.shared.currentWeather.city).lineLimit(1)
+                            Spacer()
+                            if WeatherData.shared.isLoading { ProgressView().controlSize(.mini) }
+                            Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.glass)
-                    .help("Use my location")
-                    .accessibilityLabel("Use my location")
+                    .menuStyle(.borderlessButton)
+                    .accessibilityLabel("Location: \(WeatherData.shared.currentWeather.city)")
 
-                    TextField("Search city", text: $cityText)
-                        .textFieldStyle(.roundedBorder)
-                        .focused($cityFocused)
-                        .onSubmit { submitCity() }
-                        .frame(maxWidth: .infinity)
-
-                    if WeatherData.shared.isLoading {
-                        ProgressView().controlSize(.small)
+                    if showSearch {
+                        HStack(spacing: 6) {
+                            TextField("City name", text: $cityText)
+                                .textFieldStyle(.roundedBorder)
+                                .focused($cityFocused)
+                                .onSubmit { submitCity() }
+                            Button("Go") { submitCity() }.buttonStyle(.glass)
+                            Button { showSearch = false } label: {
+                                Image(systemName: "xmark.circle.fill")
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Cancel search")
+                        }
                     }
                 }
                 .padding(.horizontal, 14)
@@ -80,6 +116,7 @@ struct MainView: View {
 
                 Spacer(minLength: 8)
             }
+            .frame(width: popoverWidth, alignment: .topLeading)
         }
         .frame(width: popoverWidth, height: Self.popoverHeight)
         .tint(Utils.accentColor(accent))
@@ -98,6 +135,19 @@ struct MainView: View {
         return min(820, max(520, screen - 56))
     }
 
+    private func isCurrent(_ loc: SavedLocation) -> Bool {
+        abs(loc.latitude - WeatherData.shared.latitude) < 0.05 && abs(loc.longitude - WeatherData.shared.longitude) < 0.05
+    }
+
+    private func selectSaved(_ loc: SavedLocation) {
+        cityStored = loc.name
+        UserDefaults.standard.set(loc.name, forKey: "city")
+        UserDefaults.standard.set(GetDataBy.city.rawValue, forKey: "getDataBy")
+        Task { @MainActor in
+            await WeatherData.shared.load(latitude: loc.latitude, longitude: loc.longitude, cityName: loc.name)
+        }
+    }
+
     private func submitCity() {
         let name = cityText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
@@ -105,6 +155,7 @@ struct MainView: View {
         UserDefaults.standard.set(name, forKey: "city")
         UserDefaults.standard.set(GetDataBy.city.rawValue, forKey: "getDataBy")
         cityFocused = false
+        showSearch = false
         WeatherData.shared.loadByCityName(name)
     }
 }

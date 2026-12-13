@@ -8,14 +8,15 @@ struct DailyForecastView: View {
             Text("7-day forecast")
                 .font(.headline)
                 .padding(.horizontal, 14)
-            VStack(spacing: 2) {
+            VStack(spacing: 5) {
                 ForEach(Array(data.enumerated()), id: \.element.id) { index, day in
                     DailyRow(day: day, timezone: tz, weekMin: weekMin(data), weekMax: weekMax(data), isToday: index == 0)
                 }
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 14)
         }
         .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func weekMin(_ data: [DayData]) -> Double { data.map(\.temperatureMinC).min() ?? 0 }
@@ -33,33 +34,42 @@ private struct DailyRow: View {
     var body: some View {
         let (weekday, monthDay) = day.getDayDate(timezone: timezone)
         Button { showDetails.toggle() } label: {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(isToday ? "Today" : weekday).font(.callout.weight(.medium))
-                    Text(monthDay).font(.caption2).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(isToday ? "Today" : weekday).font(.callout.weight(.medium))
+                        Text(monthDay).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    .frame(width: 58, alignment: .leading)
+                    Image(systemName: day.icon)
+                        .symbolRenderingMode(.multicolor)
+                        .frame(width: 26)
+                    Label("\(day.precipitationProbability)%", systemImage: "drop.fill")
+                        .font(.caption)
+                        .foregroundStyle(day.precipitationProbability > 0 ? Color.blue : .secondary)
+                        .frame(width: 52, alignment: .leading)
+                    Text("\(Utils.displayTemp(day.temperatureMinC))°")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 30, alignment: .trailing)
+                    TempRangeBar(minC: day.temperatureMinC, maxC: day.temperatureMaxC, weekMin: weekMin, weekMax: weekMax)
+                        .frame(maxWidth: .infinity, minHeight: 6)
+                        .frame(height: 6)
+                    Text("°\(Utils.displayTemp(day.temperatureMaxC))")
+                        .fontWeight(.medium)
+                        .frame(width: 32, alignment: .leading)
+                    Image(systemName: "chevron.right")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
                 }
-                .frame(width: 58, alignment: .leading)
-                Image(systemName: day.icon)
-                    .symbolRenderingMode(.multicolor)
-                    .frame(width: 26)
-                Label("\(day.precipitationProbability)%", systemImage: "drop.fill")
-                    .font(.caption)
-                    .foregroundStyle(day.precipitationProbability > 0 ? Color.blue : .secondary)
-                    .frame(width: 52, alignment: .leading)
-                Text("\(Utils.displayTemp(day.temperatureMinC))°")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 30, alignment: .trailing)
-                TempRangeBar(minC: day.temperatureMinC, maxC: day.temperatureMaxC, weekMin: weekMin, weekMax: weekMax)
-                    .frame(width: 110, height: 6)
-                Text("°\(Utils.displayTemp(day.temperatureMaxC))")
-                    .fontWeight(.medium)
-                    .frame(width: 32, alignment: .leading)
-                Image(systemName: "chevron.right")
+                Text(detailLine)
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 5)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 9))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -69,6 +79,19 @@ private struct DailyRow: View {
         .contextMenu {
             Button("Show details", systemImage: "chevron.right") { showDetails = true }
         }
+    }
+
+    private var detailLine: String {
+        let parts = [
+            "Feels \(Utils.displayTemp(day.apparentMinC))–\(Utils.displayTemp(day.apparentMaxC))°\(Utils.getTempMeasurement())",
+            "Rain \(Utils.displayPrecipitation(day.precipitationSumMm))",
+            "Wind \(Utils.displayWind(day.windMaxKmh))",
+            "Gusts \(Utils.displayWind(day.windGustsKmh))",
+            "UV \(String(format: "%.1f", day.uvMax))",
+            "↑ \(day.getSunriseFormatted(timezone: timezone))",
+            "↓ \(day.getSunsetFormatted(timezone: timezone))",
+        ]
+        return parts.joined(separator: "  ·  ")
     }
 }
 
