@@ -31,6 +31,7 @@ struct ChartsView: View {
     @AppStorage("chartMetricsCSV") private var metricsCSV = ""
     @AppStorage("accent") private var accent = DefaultSettings.accent
     @State private var selectedDate: Date?
+    @State private var selectedDayDate: Date?
 
     private var selectedMetrics: [ChartMetric] {
         let stored = metricsCSV.split(separator: ",").compactMap { ChartMetric(rawValue: String($0)) }
@@ -289,22 +290,37 @@ struct ChartsView: View {
         let pad = max(2.0, span * 0.12)
         let tempDomain = (weekLo - pad)...(weekHi + pad)
         if !days.isEmpty {
+            let selectedDay = selectedDayDate.flatMap { date in days.min(by: { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }) } ?? days.first
             VStack(alignment: .leading, spacing: 4) {
                 Text("Daily temperature range")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 14)
-                Chart(days) { day in
-                    BarMark(
-                        x: .value("Day", day.date, unit: .day),
-                        yStart: .value("Min", Utils.displayTemp(day.temperatureMinC)),
-                        yEnd: .value("Max", Utils.displayTemp(day.temperatureMaxC))
-                    )
-                    .foregroundStyle(LinearGradient(colors: [.blue, .orange], startPoint: .bottom, endPoint: .top))
-                    .cornerRadius(3)
+                Chart {
+                    ForEach(days) { day in
+                        BarMark(
+                            x: .value("Day", day.date, unit: .day),
+                            yStart: .value("Min", Utils.displayTemp(day.temperatureMinC)),
+                            yEnd: .value("Max", Utils.displayTemp(day.temperatureMaxC))
+                        )
+                        .foregroundStyle(LinearGradient(colors: [.blue, .orange], startPoint: .bottom, endPoint: .top))
+                        .cornerRadius(3)
+                    }
+                    if let selectedDay {
+                        RuleMark(x: .value("Day", selectedDay.date, unit: .day))
+                            .foregroundStyle(.secondary.opacity(0.35))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                        PointMark(x: .value("Day", selectedDay.date, unit: .day), y: .value("Min", Utils.displayTemp(selectedDay.temperatureMinC)))
+                            .foregroundStyle(.blue)
+                            .symbolSize(50)
+                        PointMark(x: .value("Day", selectedDay.date, unit: .day), y: .value("Max", Utils.displayTemp(selectedDay.temperatureMaxC)))
+                            .foregroundStyle(.orange)
+                            .symbolSize(50)
+                    }
                 }
                 .frame(height: 90)
                 .chartYScale(domain: tempDomain)
+                .chartXSelection(value: $selectedDayDate)
                 .chartYAxis {
                     AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
                         AxisGridLine()
@@ -321,6 +337,14 @@ struct ChartsView: View {
                     AxisMarks(values: .stride(by: .day, count: 1)) { value in
                         AxisValueLabel(format: .dateTime.weekday(.abbreviated))
                     }
+                }
+                if let selectedDay {
+                    let (wd, md) = selectedDay.getDayDate(timezone: WeatherData.shared.utcOffset)
+                    let loD = Utils.displayTemp(selectedDay.temperatureMinC)
+                    let hiD = Utils.displayTemp(selectedDay.temperatureMaxC)
+                    Text("\(wd) \(md) · Low \(loD)° · High \(hiD)° · Variation \(hiD - loD)°")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 14)
                 }
             }
         }

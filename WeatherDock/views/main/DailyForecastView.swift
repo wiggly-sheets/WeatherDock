@@ -30,7 +30,6 @@ private struct DailyRow: View {
     var weekMin: Double
     var weekMax: Double
     var isToday: Bool
-    @State private var showTempInfo = false
 
     var body: some View {
         let (weekday, monthDay) = day.getDayDate(timezone: timezone)
@@ -52,28 +51,9 @@ private struct DailyRow: View {
                     Text("\(Utils.displayTemp(day.temperatureMinC))°")
                         .foregroundStyle(.secondary)
                         .frame(width: 30, alignment: .trailing)
-                    Button { showTempInfo.toggle() } label: {
-                        TempRangeBar(minC: day.temperatureMinC, maxC: day.temperatureMaxC, weekMin: weekMin, weekMax: weekMax)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 6)
-                            .padding(.vertical, 8)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Click for exact low/high/variation")
-                    .popover(isPresented: $showTempInfo, arrowEdge: .top) {
-                        let loD = Utils.displayTemp(day.temperatureMinC)
-                        let hiD = Utils.displayTemp(day.temperatureMaxC)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("\(isToday ? "Today" : weekday) · \(monthDay)").font(.headline)
-                            Text("Low \(loD)°")
-                            Text("High \(hiD)°")
-                            Text("Variation \(hiD - loD)°")
-                            Text("Week \(Utils.displayTemp(weekMin))–\(Utils.displayTemp(weekMax))°").foregroundStyle(.secondary)
-                        }
-                        .padding(12)
-                        .frame(minWidth: 170, alignment: .leading)
-                    }
+                    TempRangeBar(minC: day.temperatureMinC, maxC: day.temperatureMaxC, weekMin: weekMin, weekMax: weekMax)
+                        .frame(maxWidth: .infinity, minHeight: 6)
+                        .frame(height: 6)
                     Text("\(Utils.displayTemp(day.temperatureMaxC))°")
                         .fontWeight(.medium)
                         .frame(width: 32, alignment: .leading)
