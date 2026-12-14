@@ -9,7 +9,7 @@ PRODUCTS_DIR = $(BUILD_DIR)/Build/Products/Release
 APP_PATH     = $(PRODUCTS_DIR)/$(APP_BUNDLE)
 APP_ARM_PATH   = $(PRODUCTS_DIR)/WeatherDock-arm64.app
 APP_INTEL_PATH = $(PRODUCTS_DIR)/WeatherDock-x86_64.app
-INSTALL_DIR ?= $(HOME)/Applications
+INSTALL_DIR ?= /Applications
 INSTALL_PATH = $(INSTALL_DIR)/$(APP_BUNDLE)
 VERSION      := $(shell cat VERSION 2>/dev/null || echo 0.0.0)
 RELEASE_DIR  = release
@@ -98,8 +98,8 @@ help:
 		'  release-artifacts    Build both disk images and release/checksums.txt, then verify the checksums.' \
 		'  release-notes VERSION=x.y.z  Print the changelog section of a version.' \
 		'  release VERSION=x.y.z  Bump the changelog and VERSION, test, build, verify, commit and tag.' \
-		'  install              Build and copy the host architecture app into ~/Applications.' \
-		'  run                  Install and launch the app from ~/Applications.' \
+		'  install              Build and copy the host architecture app into /Applications.' \
+		'  run                  Install and launch the app from /Applications.' \
 		'  clean                Remove the build output and the release directory.' \
 		'' \
 		'Notes' \
