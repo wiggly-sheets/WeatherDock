@@ -6,6 +6,10 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+### Changed
+
+- Build is now full Swift Package Manager. `make` builds with `swift build` and assembles bundles by hand with actool and codesign; the generated Xcode project and `project.yml` are removed. Open `Package.swift` in Xcode if needed.
+
 ## [3.2.1] - 2026-12-14
 
 ### Added

@@ -131,12 +131,10 @@ Releases are published by tagging `vX.Y.Z` (see `make release` in the Makefile).
 ```bash
 git clone https://github.com/wiggly-sheets/WeatherDock.git
 cd WeatherDock
-xcodebuild -project WeatherDock.xcodeproj -scheme WeatherDock -configuration Debug build
+make build
 ```
 
-Open `WeatherDock.xcodeproj` in Xcode to run it. Set your own Development Team under Signing if the bundled team does not match your certificate.
-
-`WeatherDock.xcodeproj` is generated from `project.yml` with XcodeGen. The generated project is committed, so normal builds need no extra tool. Edit the spec, run `make project`, and commit both. XcodeGen is required only to regenerate: `brew install xcodegen`.
+Build is Swift Package Manager only: `make` runs `swift build` and assembles the `.app` bundles by hand (actool for the asset catalog and icon, ad-hoc codesign). No `xcodebuild` step. Open `Package.swift` in Xcode if needed.
 
 ---
 

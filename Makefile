@@ -7,8 +7,6 @@ APP_BUNDLE   = WeatherDock.app
 BUILD_DIR    = build/release
 PRODUCTS_DIR = $(BUILD_DIR)/Build/Products/Release
 APP_PATH     = $(PRODUCTS_DIR)/$(APP_BUNDLE)
-ARM_DERIVED   = build/arm64
-INTEL_DERIVED = build/x86_64
 APP_ARM_PATH   = $(PRODUCTS_DIR)/WeatherDock-arm64.app
 APP_INTEL_PATH = $(PRODUCTS_DIR)/WeatherDock-x86_64.app
 INSTALL_DIR ?= $(HOME)/Applications
@@ -31,16 +29,29 @@ HOST_APP_TARGET = app-intel
 HOST_APP_PATH   = $(APP_INTEL_PATH)
 endif
 
-XCODEBUILD = xcodebuild -project WeatherDock.xcodeproj -scheme WeatherDock \
-	-configuration Release -destination 'generic/platform=macOS' \
-	-derivedDataPath $(BUILD_DIR) ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO \
-	CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=''
-
-# $(1) architectures, $(2) derived-data directory
-ARCH_XCODEBUILD = xcodebuild -project WeatherDock.xcodeproj -scheme WeatherDock \
-	-configuration Release -destination 'generic/platform=macOS' \
-	-derivedDataPath $(2) ARCHS='$(1)' ONLY_ACTIVE_ARCH=NO \
-	CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=''
+# $(1) architecture, $(2) bundle path. SPM builds the binary; the bundle is
+# assembled by hand: static Info.plist, actool for the asset catalog and app
+# icon, the bundled font, ad-hoc codesign with the app entitlements.
+define assemble_app
+	@rm -rf "$(2)"
+	@mkdir -p "$(2)/Contents/MacOS" "$(2)/Contents/Resources"
+	@swift build -c release --arch $(1)
+	@bin=$$(swift build -c release --arch $(1) --show-bin-path) && \
+		cp "$$bin/$(APP_NAME)" "$(2)/Contents/MacOS/$(APP_NAME)"
+	@cp WeatherDock/Info.plist "$(2)/Contents/Info.plist"
+	@/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" "$(2)/Contents/Info.plist"
+	@printf 'APPL????' > "$(2)/Contents/PkgInfo"
+	@cp WeatherDock/Fonts/SymbolsNerdFont-Regular.ttf "$(2)/Contents/Resources/"
+	@xcrun actool WeatherDock/Assets.xcassets WeatherDock/AppIcon.icon \
+		--compile "$(2)/Contents/Resources" \
+		--output-partial-info-plist "$(2)/Contents/Resources/actool-partial.plist" \
+		--platform macosx --minimum-deployment-target 26.0 --target-device mac \
+		--app-icon AppIcon --include-all-app-icons > /dev/null
+	@rm -f "$(2)/Contents/Resources/actool-partial.plist"
+	@codesign --force --sign - --options runtime \
+		--entitlements WeatherDock/WeatherDock.entitlements "$(2)"
+	@echo "Built $(2)"
+endef
 
 # $(1) staging directory, $(2) output image, $(3) application bundle
 define create_dmg
@@ -66,7 +77,7 @@ endif
 
 .PHONY: help build test verify app app-arm app-intel \
 	dmg dmg-arm dmg-intel \
-	release-artifacts release-notes release install run clean project
+	release-artifacts release-notes release install run clean
 
 .DEFAULT_GOAL := help
 
@@ -75,8 +86,7 @@ help:
 		'WeatherDock — build targets.' \
 		'' \
 		'  help                 List every target (default).' \
-		'  build                Build the Debug app.' \
-		'  project              Regenerate the Xcode project from project.yml (XcodeGen).' \
+		'  build                Build the Debug binary (swift build).' \
 		'  test                 Run the changelog check and a Debug build.' \
 		'  verify               Check both built apps: version, architecture, bundled font, signature.' \
 		'  app                  Build the arm64 and x86_64 Release app bundles.' \
@@ -94,6 +104,7 @@ help:
 		'' \
 		'Notes' \
 		'  WeatherDock ships two bundles: WeatherDock-arm64.app and WeatherDock-x86_64.app.' \
+		'  Build is Swift Package Manager only: swift build plus hand bundle assembly (actool, codesign).' \
 		'  Signing stays ad-hoc: codesign --force --sign -.' \
 		'  CHANGELOG.md follows the shared shape and make test checks it.' \
 		'  make release VERSION=1.2.3 moves [Unreleased] to the version, writes' \
@@ -101,14 +112,8 @@ help:
 		'  bump, tags v1.2.3 locally and prints the push commands. It never pushes.' \
 		'  create-dmg is required for the dmg targets: brew install create-dmg.'
 
-# WeatherDock.xcodeproj is generated from project.yml. Edit the spec, not the
-# project file, then run `make project`.
-project:
-	xcodegen generate
-
 build:
-	xcodebuild -project WeatherDock.xcodeproj -scheme WeatherDock -configuration Debug \
-		-destination 'platform=macOS' build CODE_SIGNING_ALLOWED=NO
+	swift build
 
 test:
 	./scripts/changelog.sh check
@@ -117,16 +122,10 @@ test:
 app: app-arm app-intel
 
 app-arm:
-	@rm -rf "$(APP_ARM_PATH)"
-	$(call ARCH_XCODEBUILD,arm64,$(ARM_DERIVED)) MARKETING_VERSION=$(VERSION) build
-	@ditto "$(ARM_DERIVED)/Build/Products/Release/$(APP_BUNDLE)" "$(APP_ARM_PATH)"
-	@echo "Built $(APP_ARM_PATH)"
+	$(call assemble_app,arm64,$(APP_ARM_PATH))
 
 app-intel:
-	@rm -rf "$(APP_INTEL_PATH)"
-	$(call ARCH_XCODEBUILD,x86_64,$(INTEL_DERIVED)) MARKETING_VERSION=$(VERSION) build
-	@ditto "$(INTEL_DERIVED)/Build/Products/Release/$(APP_BUNDLE)" "$(APP_INTEL_PATH)"
-	@echo "Built $(APP_INTEL_PATH)"
+	$(call assemble_app,x86_64,$(APP_INTEL_PATH))
 
 verify:
 	@for pair in "arm64:$(APP_ARM_PATH)" "x86_64:$(APP_INTEL_PATH)"; do \
@@ -135,7 +134,7 @@ verify:
 		version="$$( /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$$path/Contents/Info.plist")"; \
 		test "$$version" = "$(VERSION)" || { echo "error: $$path reports $$version, but $(VERSION) was expected."; exit 1; }; \
 		check_arch() { \
-			got="$$(lipo -archs "$$1" | tr ' ' '\\n' | sort | tr '\\n' ' ' | xargs)"; \
+			got="$$(lipo -archs "$$1" | tr ' ' '\n' | sort | tr '\n' ' ' | xargs)"; \
 			test "$$got" = "$$2" || { echo "error: $$1 holds [$$got], expected [$$2]."; exit 1; }; \
 		}; \
 		check_arch "$$path/Contents/MacOS/WeatherDock" "$$arch"; \
@@ -182,5 +181,5 @@ run: install
 	@open "$(INSTALL_PATH)"
 
 clean:
-	rm -rf build $(RELEASE_DIR) $(DMG_STAGE) $(DMG_STAGE_ARM) $(DMG_STAGE_INTEL) \
+	rm -rf .build build $(RELEASE_DIR) $(DMG_STAGE) $(DMG_STAGE_ARM) $(DMG_STAGE_INTEL) \
 	WeatherDock-*.dmg WeatherDock-*.dmg.sha256

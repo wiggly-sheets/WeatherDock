@@ -7,3 +7,5 @@ dmgstage
 dmgstage-arm64
 dmgstage-x86_64
 WeatherDock-*.dmg
+
+.build/
