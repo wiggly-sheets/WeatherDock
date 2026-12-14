@@ -132,6 +132,9 @@ struct RadarView: View {
         }
         .padding(.vertical, 4)
         .task { await load() }
+        .onChange(of: WeatherData.shared.lastUpdated) {
+            Task { await load(refreshIfStale: true) }
+        }
         .onAppear {
             if showRain && showSatellite { showSatellite = false }
             Task { await load(refreshIfStale: true) }
