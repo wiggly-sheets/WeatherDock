@@ -1,13 +1,15 @@
 import SwiftUI
 
 struct HourlyForecastView: View {
+    var hoursOverride: [HourData]? = nil
+    var title: String? = nil
     @State private var selectedHour: HourData?
 
     var body: some View {
-        let data = WeatherData.shared.hourlyTrimmed()
+        let data = hoursOverride ?? WeatherData.shared.hourlyTrimmed()
         let tz = WeatherData.shared.utcOffset
         VStack(alignment: .leading, spacing: 6) {
-            Text("Next 24 hours")
+            Text(title ?? "Next 24 hours")
                 .font(.headline)
                 .padding(.horizontal, 14)
             ScrollView(.horizontal, showsIndicators: false) {
