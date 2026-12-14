@@ -6,6 +6,8 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-14
+
 ### Fixed
 
 - Forecast charts restyled: smoother monotone curves, gradient area fills, lighter gridlines, and a selection dot on the hovered hour so values are easier to read.
