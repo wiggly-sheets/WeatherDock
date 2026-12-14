@@ -7,6 +7,8 @@ struct RadarView: View {
     @AppStorage("radarZoom") private var radarZoom = "regional"
     @AppStorage("radarShowRain") private var showRain = true
     @AppStorage("radarShowSatellite") private var showSatellite = false
+    @AppStorage("radarSatelliteIR") private var showIR = false
+    @AppStorage("radarSmooth") private var smooth = true
     @State private var maps: RadarMaps?
     @State private var frameIndex = 0
     @State private var isPlaying = false
@@ -16,10 +18,17 @@ struct RadarView: View {
 
     private var satelliteLayer: String {
         let lon = WeatherData.shared.longitude
+        if showIR {
+            if lon < -110 { return "GOES-West_ABI_Band13_Clean_Infrared" }
+            if lon > 60 { return "Himawari_AHI_Band13_Clean_Infrared" }
+            return "GOES-East_ABI_Band13_Clean_Infrared"
+        }
         if lon < -110 { return "GOES-West_ABI_GeoColor" }
         if lon > 60 { return "Himawari_AHI_Band13_Clean_Infrared" }
         return "GOES-East_ABI_GeoColor"
     }
+
+    private var tileOptions: String { "\(smooth ? 1 : 0)_1" }
 
     private var span: Double {
         switch radarZoom {
@@ -57,8 +66,20 @@ struct RadarView: View {
                         .controlSize(.mini)
                     Spacer()
                 }
+                if showRain {
+                    HStack(spacing: 16) {
+                        Toggle("Smooth", isOn: $smooth)
+                            .controlSize(.mini)
+                        Spacer()
+                    }
+                }
                 if showSatellite {
-                    Text("Satellite: NASA GIBS (EOSDIS), latest available")
+                    HStack(spacing: 16) {
+                        Toggle("Infrared", isOn: $showIR)
+                            .controlSize(.mini)
+                        Spacer()
+                    }
+                    Text(showIR ? "Satellite: infrared, cloud-top temperature (NASA GIBS)" : "Satellite: NASA GIBS (EOSDIS), latest available")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -78,6 +99,7 @@ struct RadarView: View {
             if let maps {
                 RadarMapView(
                     host: maps.host,
+                    tileOptions: tileOptions,
                     frame: maps.frames.isEmpty ? nil : maps.frames[min(frameIndex, maps.frames.count - 1)],
                     satelliteLayer: satelliteLayer,
                     showRain: showRain,
@@ -89,6 +111,36 @@ struct RadarView: View {
                 .frame(height: 260)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .padding(.horizontal, 14)
+
+                if showRain {
+                    VStack(alignment: .leading, spacing: 2) {
+                        LinearGradient(stops: [
+                            .init(color: Color(red: 0x88/255, green: 0xDD/255, blue: 0xEE/255), location: 0),
+                            .init(color: Color(red: 0x00/255, green: 0xA3/255, blue: 0xE0/255), location: 0.15),
+                            .init(color: Color(red: 0x00/255, green: 0x55/255, blue: 0x88/255), location: 0.3),
+                            .init(color: Color(red: 0xFF/255, green: 0xEE/255, blue: 0x00/255), location: 0.45),
+                            .init(color: Color(red: 0xFF/255, green: 0xAA/255, blue: 0x00/255), location: 0.55),
+                            .init(color: Color(red: 0xFF/255, green: 0x44/255, blue: 0x00/255), location: 0.68),
+                            .init(color: Color(red: 0xC1/255, green: 0x00/255, blue: 0x00/255), location: 0.8),
+                            .init(color: Color(red: 0xFF/255, green: 0xAA/255, blue: 0xFF/255), location: 0.92),
+                            .init(color: .white, location: 1),
+                        ], startPoint: .leading, endPoint: .trailing)
+                        .frame(height: 6)
+                        .clipShape(RoundedRectangle(cornerRadius: 3))
+                        .accessibilityLabel("Rain intensity legend, light to heavy")
+                        HStack {
+                            Text("Light · 15 dBZ")
+                            Spacer()
+                            Text("Heavy · 55+ dBZ")
+                        }
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        Text("Snow shown in separate colors")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, 14)
+                }
 
                 HStack(spacing: 8) {
                     Button { togglePlay() } label: {
@@ -148,7 +200,8 @@ struct RadarView: View {
         let formatter = DateFormatter()
         formatter.dateFormat = "h:mm a"
         formatter.timeZone = TimeZone(secondsFromGMT: WeatherData.shared.utcOffset) ?? .gmt
-        return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(frame.time)))
+        let date = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(frame.time)))
+        return frameIndex >= maps.pastCount ? date + " fcst" : date
     }
 
     private func load(force: Bool = false, refreshIfStale: Bool = false) async {
@@ -166,7 +219,7 @@ struct RadarView: View {
             maps = loaded
             lastLoadedAt = Date()
             loadFailed = loaded.frames.isEmpty
-            frameIndex = max(loaded.frames.count - 1, 0)
+            frameIndex = loaded.frames.isEmpty ? 0 : (loaded.pastCount > 0 ? loaded.pastCount - 1 : loaded.frames.count - 1)
             await prefetchCenterTiles(loaded)
         } catch {
             if maps == nil { loadFailed = true }
@@ -181,7 +234,7 @@ struct RadarView: View {
         let x = Int(floor((lon + 180) / 360 * n))
         let latRad = lat * .pi / 180
         let y = Int(floor((1 - log(tan(latRad) + 1 / cos(latRad)) / .pi) / 2 * n))
-        let urls = maps.frames.map { URL(string: "\(maps.host)\($0.path)/256/\(z)/\(x)/\(y)/2/1_1.png") }.compactMap { $0 }
+        let urls = maps.frames.map { URL(string: "\(maps.host)\($0.path)/256/\(z)/\(x)/\(y)/2/\(tileOptions).png") }.compactMap { $0 }
         await withTaskGroup(of: Void.self) { group in
             for url in urls {
                 group.addTask { _ = try? await URLSession.shared.data(from: url) }
@@ -214,6 +267,7 @@ struct RadarView: View {
 
 private struct RadarMapView: NSViewRepresentable {
     var host: String
+    var tileOptions: String
     var frame: RadarFrame?
     var satelliteLayer: String
     var showRain: Bool
@@ -234,9 +288,10 @@ private struct RadarMapView: NSViewRepresentable {
         let c = context.coordinator
         c.annotation.coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
         map.addAnnotation(c.annotation)
-        c.rainOverlay = RadarTileOverlay(host: host, path: frame?.path ?? "")
+        c.rainOverlay = RadarTileOverlay(host: host, path: frame?.path ?? "", options: tileOptions)
         c.rainPath = frame?.path
         c.rainHost = host
+        c.rainOptions = tileOptions
         c.satelliteOverlay = GIBSTileOverlay(layer: satelliteLayer)
         c.satelliteLayerName = satelliteLayer
         c.lastShowRain = showRain
@@ -252,12 +307,13 @@ private struct RadarMapView: NSViewRepresentable {
         let center = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
         c.annotation.coordinate = center
 
-        if c.rainPath != frame?.path || c.rainHost != host {
+        if c.rainPath != frame?.path || c.rainHost != host || c.rainOptions != tileOptions {
             if let old = c.rainOverlay { map.removeOverlay(old) }
-            let overlay = RadarTileOverlay(host: host, path: frame?.path ?? "")
+            let overlay = RadarTileOverlay(host: host, path: frame?.path ?? "", options: tileOptions)
             c.rainOverlay = overlay
             c.rainPath = frame?.path
             c.rainHost = host
+            c.rainOptions = tileOptions
             if showRain { map.addOverlay(overlay, level: .aboveRoads) }
         }
 
@@ -321,6 +377,7 @@ private struct RadarMapView: NSViewRepresentable {
         var rainOverlay: RadarTileOverlay?
         var rainPath: String?
         var rainHost: String?
+        var rainOptions: String?
         var satelliteOverlay: GIBSTileOverlay?
         var satelliteLayerName: String?
         var lastShowRain = true
@@ -332,10 +389,12 @@ private struct RadarMapView: NSViewRepresentable {
 private final class RadarTileOverlay: MKTileOverlay {
     let host: String
     let path: String
+    let options: String
 
-    init(host: String, path: String) {
+    init(host: String, path: String, options: String = "1_1") {
         self.host = host
         self.path = path
+        self.options = options
         super.init(urlTemplate: nil)
         tileSize = CGSize(width: 256, height: 256)
         minimumZ = 0
@@ -350,7 +409,7 @@ private final class RadarTileOverlay: MKTileOverlay {
         let z = path.z - shift
         let x = path.x >> shift
         let y = path.y >> shift
-        guard let url = URL(string: "\(host)\(self.path)/256/\(z)/\(x)/\(y)/2/1_1.png") else {
+        guard let url = URL(string: "\(host)\(self.path)/256/\(z)/\(x)/\(y)/2/\(options).png") else {
             result(nil, URLError(.badURL))
             return
         }
