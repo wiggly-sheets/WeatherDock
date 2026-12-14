@@ -108,6 +108,8 @@ private struct TempRangeBar: View {
             let endFrac = min(max((maxC - lo) / denom, 0), 1)
             let start = CGFloat(startFrac) * geo.size.width
             let width = min(max(CGFloat(endFrac - startFrac) * geo.size.width, 4), geo.size.width - start)
+            let loD = Utils.displayTemp(minC)
+            let hiD = Utils.displayTemp(maxC)
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.secondary.opacity(0.18))
                 Capsule()
@@ -115,6 +117,7 @@ private struct TempRangeBar: View {
                     .padding(.leading, start)
                     .frame(width: width)
             }
+            .help("Low \(loD)° · High \(hiD)° · Variation \(hiD - loD)°")
         }
     }
 }
