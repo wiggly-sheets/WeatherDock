@@ -6,6 +6,8 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-14
+
 ### Added
 
 - Full weekday names (Tuesday, not Tue) in the popover daily list and day details.
