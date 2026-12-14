@@ -6,6 +6,10 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+### Changed
+
+- The Xcode project is now generated from `project.yml` with XcodeGen. Edit the spec and run `make project`; the generated project is committed so CI needs no extra tool. The shared `WeatherDock` scheme now lives in the repository instead of only in local user data.
+
 ## [3.2.0] - 2026-12-14
 
 ### Fixed
