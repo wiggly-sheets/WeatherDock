@@ -6,7 +6,13 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+### Added
+
+- Click a bar in the Daily temperature range chart to see that day's exact low, high and variation.
+
 ### Changed
+
+- Daily temperature range chart now sits below the radar and above the 7-day forecast.
 
 - Build is now full Swift Package Manager. `make` builds with `swift build` and assembles bundles by hand with actool and codesign; the generated Xcode project and `project.yml` are removed. Open `Package.swift` in Xcode if needed.
 
