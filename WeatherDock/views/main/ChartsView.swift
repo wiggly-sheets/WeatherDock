@@ -283,8 +283,8 @@ struct ChartsView: View {
     @ViewBuilder
     private func dailyRangeChart() -> some View {
         let days = WeatherData.shared.dailyTrimmed()
-        let weekLo = days.map { Utils.displayTemp($0.temperatureMinC) }.min() ?? 0
-        let weekHi = days.map { Utils.displayTemp($0.temperatureMaxC) }.max() ?? weekLo + 1
+        let weekLo = Double(days.map { Utils.displayTemp($0.temperatureMinC) }.min() ?? 0)
+        let weekHi = Double(days.map { Utils.displayTemp($0.temperatureMaxC) }.max() ?? Int(weekLo) + 1)
         let span = max(weekHi - weekLo, 1.0)
         let pad = max(2.0, span * 0.12)
         let tempDomain = (weekLo - pad)...(weekHi + pad)
