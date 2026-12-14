@@ -6,6 +6,8 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+## [3.2.2] - 2026-12-14
+
 ### Added
 
 - Click a bar in the Daily temperature range chart to see that day's exact low, high and variation.
