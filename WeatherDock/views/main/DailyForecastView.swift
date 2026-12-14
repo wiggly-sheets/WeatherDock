@@ -40,7 +40,7 @@ private struct DailyRow: View {
                         Text(isToday ? "Today" : weekday).font(.callout.weight(.medium))
                         Text(monthDay).font(.caption2).foregroundStyle(.secondary)
                     }
-                    .frame(width: 58, alignment: .leading)
+                    .frame(width: 88, alignment: .leading)
                     Image(systemName: day.icon)
                         .symbolRenderingMode(.multicolor)
                         .frame(width: 26)
@@ -195,30 +195,30 @@ struct DayDetailView: View {
                     .font(.headline)
                 VStack(spacing: 5) {
                     ForEach(dayHours) { hour in
-                        HStack(spacing: 10) {
-                            Text(Utils.getTimefromUnix(dt: hour.dt, timezone: timezone))
-                                .frame(width: 62, alignment: .leading)
-                            Image(systemName: hour.icon)
-                                .symbolRenderingMode(.multicolor)
-                                .frame(width: 22)
-                            Text("\(Utils.displayTemp(hour.temperatureC))°")
-                                .fontWeight(.semibold)
-                                .frame(width: 38, alignment: .leading)
-                            Label("\(hour.precipitationProbability)%", systemImage: "drop.fill")
-                                .foregroundStyle(hour.precipitationProbability > 0 ? Color.blue : .secondary)
-                                .frame(width: 58, alignment: .leading)
-                            Label(Utils.displayWind(hour.windKmh), systemImage: "wind")
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 10) {
+                                Text(Utils.getTimefromUnix(dt: hour.dt, timezone: timezone))
+                                    .frame(width: 62, alignment: .leading)
+                                Image(systemName: hour.icon)
+                                    .symbolRenderingMode(.multicolor)
+                                    .frame(width: 22)
+                                Text("\(Utils.displayTemp(hour.temperatureC))°")
+                                    .fontWeight(.semibold)
+                                    .frame(width: 38, alignment: .leading)
+                                Label("\(hour.precipitationProbability)%", systemImage: "drop.fill")
+                                    .foregroundStyle(hour.precipitationProbability > 0 ? Color.blue : .secondary)
+                                    .frame(width: 58, alignment: .leading)
+                            }
+                            Text("Feels \(Utils.displayTemp(hour.apparentTemperatureC))°\(Utils.getTempMeasurement())  ·  Wind \(Utils.displayWind(hour.windKmh))  ·  Humidity \(hour.humidity)%  ·  UV \(String(format: "%.1f", hour.uvIndex))")
+                                .font(.caption2)
                                 .foregroundStyle(.secondary)
-                            Spacer()
-                            Label("\(hour.humidity)%", systemImage: "humidity")
-                                .foregroundStyle(.secondary)
-                            Label(String(format: "%.1f", hour.uvIndex), systemImage: "sun.max")
-                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .font(.caption)
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+                        .padding(.vertical, 7)
+                        .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 9))
                     }
                 }
             }

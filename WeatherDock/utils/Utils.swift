@@ -116,7 +116,7 @@ struct Utils {
         let date = Date(timeIntervalSince1970: dt)
         let dayFormatter = DateFormatter()
         dayFormatter.timeZone = TimeZone(secondsFromGMT: timezone) ?? .gmt
-        dayFormatter.dateFormat = "E"
+        dayFormatter.dateFormat = "EEEE"
         let dateFormatter = DateFormatter()
         dateFormatter.timeZone = TimeZone(secondsFromGMT: timezone) ?? .gmt
         dateFormatter.dateFormat = "MMM d"
