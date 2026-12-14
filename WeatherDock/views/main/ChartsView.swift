@@ -279,6 +279,11 @@ struct ChartsView: View {
     @ViewBuilder
     private func dailyRangeChart() -> some View {
         let days = WeatherData.shared.dailyTrimmed()
+        let weekLo = days.map { Utils.displayTemp($0.temperatureMinC) }.min() ?? 0
+        let weekHi = days.map { Utils.displayTemp($0.temperatureMaxC) }.max() ?? weekLo + 1
+        let span = max(weekHi - weekLo, 1)
+        let pad = max(2, span * 0.12)
+        let tempDomain = (weekLo - pad)...(weekHi + pad)
         if !days.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Daily temperature range")
@@ -295,6 +300,7 @@ struct ChartsView: View {
                     .cornerRadius(3)
                 }
                 .frame(height: 90)
+                .chartYScale(domain: tempDomain)
                 .chartYAxis {
                     AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
                         AxisGridLine()
