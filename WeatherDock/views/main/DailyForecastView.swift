@@ -101,8 +101,13 @@ private struct TempRangeBar: View {
     var body: some View {
         GeometryReader { geo in
             let span = max(weekMax - weekMin, 1)
-            let start = CGFloat((minC - weekMin) / span) * geo.size.width
-            let width = max(CGFloat((maxC - minC) / span) * geo.size.width, 6)
+            let pad = max(1.5, span * 0.12)
+            let lo = weekMin - pad
+            let denom = (weekMax + pad) - lo
+            let startFrac = min(max((minC - lo) / denom, 0), 1)
+            let endFrac = min(max((maxC - lo) / denom, 0), 1)
+            let start = CGFloat(startFrac) * geo.size.width
+            let width = min(max(CGFloat(endFrac - startFrac) * geo.size.width, 4), geo.size.width - start)
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.secondary.opacity(0.18))
                 Capsule()
