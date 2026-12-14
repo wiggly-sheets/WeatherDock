@@ -127,6 +127,7 @@ struct MainView: View {
 
                 if showDaily {
                     Divider().padding(.horizontal, 14)
+                    DailyRangeChartView()
                     DailyForecastView()
                 }
                 }

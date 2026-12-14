@@ -31,7 +31,6 @@ struct ChartsView: View {
     @AppStorage("chartMetricsCSV") private var metricsCSV = ""
     @AppStorage("accent") private var accent = DefaultSettings.accent
     @State private var selectedDate: Date?
-    @State private var selectedDayDate: Date?
 
     private var selectedMetrics: [ChartMetric] {
         let stored = metricsCSV.split(separator: ",").compactMap { ChartMetric(rawValue: String($0)) }
@@ -101,7 +100,6 @@ struct ChartsView: View {
                     .padding(.horizontal, 14)
                 }
             }
-            if hourlyOverride == nil { dailyRangeChart() }
         }
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -280,9 +278,12 @@ struct ChartsView: View {
         case .uv: return String(format: "%.1f", hour.uvIndex)
         }
     }
+}
 
-    @ViewBuilder
-    private func dailyRangeChart() -> some View {
+struct DailyRangeChartView: View {
+    @State private var selectedDayDate: Date?
+
+    var body: some View {
         let days = WeatherData.shared.dailyTrimmed()
         let weekLo = Double(days.map { Utils.displayTemp($0.temperatureMinC) }.min() ?? 0)
         let weekHi = Double(days.map { Utils.displayTemp($0.temperatureMaxC) }.max() ?? Int(weekLo) + 1)
