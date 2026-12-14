@@ -6,9 +6,20 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+### Added
+
+- Full weekday names (Tuesday, not Tue) in the popover daily list and day details.
+- Hovering a daily temperature range bar shows the exact low, high and variation in degrees.
+
 ### Changed
 
 - The Xcode project is now generated from `project.yml` with XcodeGen. Edit the spec and run `make project`; the generated project is committed so CI needs no extra tool. The shared `WeatherDock` scheme now lives in the repository instead of only in local user data.
+
+### Fixed
+
+- Day detail now shows the same hourly strip as the regular popover; click an hour for its conditions.
+- Daily temperature range bars and charts now scale to the actual week range with padding, instead of stretching to a fixed ceiling in winter.
+- Forecast chart Y scales now hug the actual data range with a small padding instead of stretching toward a round ceiling.
 
 ## [3.2.0] - 2026-12-14
 
