@@ -243,9 +243,13 @@ struct ChartsView: View {
         if metric == .precipitation { return 0...100 }
         let span = range.max - range.min
         guard span > 0 else { return (range.min - 0.5)...(range.max + 0.5) }
-        var lo = range.min - span * 0.15
+        let minPad: Double = metric == .uv ? 0.25 : (metric == .wind ? 1.0 : 2.0)
+        let pad = max(span * 0.08, minPad)
+        var lo = range.min - pad
+        var hi = range.max + pad
         if metric == .wind || metric == .uv { lo = max(0, lo) }
-        return lo...(range.max + span * 0.15)
+        if metric == .temperature { lo = floor(lo); hi = ceil(hi) }
+        return lo...hi
     }
 
     private func rangeLabel(_ metric: ChartMetric, _ range: (min: Double, max: Double)) -> String {
