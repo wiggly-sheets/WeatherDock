@@ -2,12 +2,13 @@ import SwiftUI
 import Charts
 
 enum ChartMetric: String, CaseIterable, Identifiable {
-    case temperature, precipitation, wind, humidity, uv
+    case temperature, precipitation, precipitationAmount, wind, humidity, uv
     var id: String { rawValue }
     var label: String {
         switch self {
         case .temperature: return "Temp"
         case .precipitation: return "Precip"
+        case .precipitationAmount: return "Precip Amt"
         case .wind: return "Wind"
         case .humidity: return "Humidity"
         case .uv: return "UV"
@@ -17,6 +18,7 @@ enum ChartMetric: String, CaseIterable, Identifiable {
         switch self {
         case .temperature: return "thermometer.medium"
         case .precipitation: return "cloud.rain"
+        case .precipitationAmount: return "drop.fill"
         case .wind: return "wind"
         case .humidity: return "humidity"
         case .uv: return "sun.max"
@@ -52,6 +54,7 @@ struct ChartsView: View {
         switch metric {
         case .temperature: return Utils.accentColor(accent)
         case .precipitation: return .blue
+        case .precipitationAmount: return .cyan
         case .wind: return .teal
         case .humidity: return .indigo
         case .uv: return .orange
@@ -134,6 +137,7 @@ struct ChartsView: View {
         switch metric {
         case .temperature: return "\(Int(value.rounded()))°"
         case .precipitation: return "\(Int(value.rounded()))%"
+        case .precipitationAmount: return "\(precipitationAmountText(value)) \(precipitationUnitLabel())"
         case .humidity: return "\(Int(value.rounded()))%"
         case .wind: return "\(Int(value.rounded())) \(Utils.getSpeedMeasurement())"
         case .uv: return String(format: "%.1f", value)
@@ -144,6 +148,7 @@ struct ChartsView: View {
         switch metric {
         case .temperature: return Double(Utils.displayTemp(hour.temperatureC))
         case .precipitation: return Double(hour.precipitationProbability)
+        case .precipitationAmount: return precipitationAmountValue(hour.precipitationMm)
         case .wind: return displayWindValue(hour.windKmh)
         case .humidity: return Double(hour.humidity)
         case .uv: return hour.uvIndex
@@ -172,7 +177,7 @@ struct ChartsView: View {
                         Spacer()
                     }
                     Chart {
-                        if metric == .precipitation {
+                        if metric == .precipitation || metric == .precipitationAmount {
                             ForEach(data) { hour in
                                 BarMark(x: .value("Time", hour.date), y: .value("Value", rawValue(hour, metric)))
                                     .foregroundStyle(colour.opacity(0.75))
@@ -240,6 +245,10 @@ struct ChartsView: View {
 
     private func yDomain(_ metric: ChartMetric, _ range: (min: Double, max: Double)) -> ClosedRange<Double> {
         if metric == .precipitation { return 0...100 }
+        if metric == .precipitationAmount {
+            guard range.max > 0 else { return 0...(Utils.isMetric ? 1.0 : 0.05) }
+            return 0...(range.max * 1.15)
+        }
         let span = range.max - range.min
         guard span > 0 else { return (range.min - 0.5)...(range.max + 0.5) }
         let minPad: Double = metric == .uv ? 0.25 : (metric == .wind ? 1.0 : 2.0)
@@ -255,10 +264,23 @@ struct ChartsView: View {
         switch metric {
         case .temperature: return "\(Int(range.min.rounded()))–\(Int(range.max.rounded()))°\(Utils.getTempMeasurement())"
         case .precipitation: return "\(Int(range.min))–\(Int(range.max))%"
+        case .precipitationAmount: return "\(precipitationAmountText(range.min))–\(precipitationAmountText(range.max)) \(precipitationUnitLabel())"
         case .wind: return "\(Int(range.min.rounded()))–\(Int(range.max.rounded())) \(Utils.getSpeedMeasurement())"
         case .humidity: return "\(Int(range.min))–\(Int(range.max))%"
         case .uv: return String(format: "%.1f–%.1f", range.min, range.max)
         }
+    }
+
+    private func precipitationAmountValue(_ mm: Double) -> Double {
+        Utils.isMetric ? mm : mm / 25.4
+    }
+
+    private func precipitationUnitLabel() -> String {
+        Utils.isMetric ? "mm" : "in"
+    }
+
+    private func precipitationAmountText(_ value: Double) -> String {
+        String(format: Utils.isMetric ? "%.1f" : "%.2f", value)
     }
 
     private func displayWindValue(_ kmh: Double) -> Double {
@@ -273,6 +295,7 @@ struct ChartsView: View {
         switch metric {
         case .temperature: return Utils.displayTempString(hour.temperatureC)
         case .precipitation: return "\(hour.precipitationProbability)%"
+        case .precipitationAmount: return Utils.displayPrecipitation(hour.precipitationMm)
         case .wind: return Utils.displayWind(hour.windKmh)
         case .humidity: return "\(hour.humidity)%"
         case .uv: return String(format: "%.1f", hour.uvIndex)
