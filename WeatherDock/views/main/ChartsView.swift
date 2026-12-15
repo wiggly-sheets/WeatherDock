@@ -7,7 +7,7 @@ enum ChartMetric: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .temperature: return "Temp"
-        case .precipitation: return "Precip"
+        case .precipitation: return "Precip %"
         case .precipitationAmount: return "Precip Amt"
         case .wind: return "Wind"
         case .humidity: return "Humidity"
