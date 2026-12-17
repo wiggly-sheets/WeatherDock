@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     var menu: NSMenu!
     var popOver = NSPopover()
     var clickMonitors: [Any] = []
+    private var lastPopoverClose = Date.distantPast
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if UserDefaults.standard.double(forKey: "popoverWidth") == 460 {
@@ -87,10 +88,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             if colour == nil { colour = legacyColour }
         }
         let isColour = colour == "color"
-        let config = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
+        let size = MenuBarIconSize(rawValue: defaults.string(forKey: "menuBarIconSize") ?? "") ?? .medium
+        let config = NSImage.SymbolConfiguration(pointSize: size.symbolPointSize, weight: .regular)
         if type == "nerd" {
             let fill: NSColor? = isColour ? Utils.nerdSymbolColor(code: weather.weatherCode) : nil
-            if let image = Utils.nerdImage(code: weather.weatherCode, isDay: weather.isDay, fillColor: fill) { return image }
+            if let image = Utils.nerdImage(code: weather.weatherCode, isDay: weather.isDay, fillColor: fill, size: size.nerdPointSize) { return image }
         }
         let name: String
         switch type {
@@ -115,7 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private static func configureMenuButton(button: NSStatusBarButton, title: String, weather: CurrentWeatherData) {
         button.image = menuButtonImage(weather: weather)
         button.imagePosition = .imageLeft
-        button.font = NSFont.systemFont(ofSize: 12)
+        button.font = Utils.menuBarFont()
         button.title = title
     }
 
@@ -173,7 +175,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         } else {
             if popOver.isShown {
                 popOver.performClose(sender)
-            } else if let button = AppDelegate.statusItem?.button {
+            } else if Date().timeIntervalSince(lastPopoverClose) > 0.25 {
+                guard let button = AppDelegate.statusItem?.button else { return }
                 popOver.contentSize = NSSize(width: width(), height: popoverHeight())
                 popOver.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
                 popOver.contentViewController?.view.window?.makeKey()
@@ -193,12 +196,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if let local = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
             guard let self else { return event }
             if let window = popOver.contentViewController?.view.window, event.window === window { return event }
+            if event.window === AppDelegate.statusItem?.button?.window { return event }
             popOver.performClose(nil)
             return event
         }) { clickMonitors.append(local) }
     }
 
     func popoverDidClose(_ notification: Notification) {
+        lastPopoverClose = Date()
         for monitor in clickMonitors { NSEvent.removeMonitor(monitor) }
         clickMonitors = []
     }

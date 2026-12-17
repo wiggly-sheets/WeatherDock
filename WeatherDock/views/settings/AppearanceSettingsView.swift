@@ -1,10 +1,41 @@
 import SwiftUI
+import AppKit
+
+@MainActor
+final class MenuBarFontPanelController: NSObject, NSFontChanging {
+    static let shared = MenuBarFontPanelController()
+
+    func showPanel() {
+        let manager = NSFontManager.shared
+        manager.target = self
+        manager.action = #selector(changeFont(_:))
+        let font = Utils.menuBarFont()
+        manager.setSelectedFont(font, isMultiple: false)
+        NSFontPanel.shared.setPanelFont(font, isMultiple: false)
+        manager.orderFrontFontPanel(self)
+    }
+
+    @objc func changeFont(_ sender: NSFontManager?) {
+        guard let sender else { return }
+        let font = sender.convert(Utils.menuBarFont())
+        UserDefaults.standard.set(font.fontName, forKey: "menuBarFontName")
+        UserDefaults.standard.set(Double(font.pointSize), forKey: "menuBarFontSize")
+        WeatherData.shared.refreshView()
+    }
+
+    func validModesForFontPanel(_ fontPanel: NSFontPanel) -> NSFontPanel.ModeMask {
+        [.face, .size]
+    }
+}
 
 struct AppearanceSettingsView: View {
     @AppStorage("showTemperature") private var showTemperature = DefaultSettings.showTemperature
     @AppStorage("showTempUnit") private var showTempUnit = DefaultSettings.showTempUnit
     @AppStorage("menuBarIconType") private var menuBarIconType = DefaultSettings.menuBarIconType
     @AppStorage("menuBarIconColor") private var menuBarIconColor = DefaultSettings.menuBarIconColor
+    @AppStorage("menuBarIconSize") private var menuBarIconSize = DefaultSettings.menuBarIconSize
+    @AppStorage("menuBarFontName") private var menuBarFontName = DefaultSettings.menuBarFontName
+    @AppStorage("menuBarFontSize") private var menuBarFontSize = DefaultSettings.menuBarFontSize
     @AppStorage("showDescription") private var showDescription = DefaultSettings.showDescription
     @AppStorage("showCityName") private var showCityName = DefaultSettings.showCityName
     @AppStorage("showFeelsLike") private var showFeelsLike = DefaultSettings.showFeelsLike
@@ -52,6 +83,25 @@ struct AppearanceSettingsView: View {
                     Text("Monochrome").tag("mono")
                     Text("Colour").tag("color")
                 }
+                Picker("Icon size", selection: $menuBarIconSize) {
+                    Text("Small").tag(MenuBarIconSize.small.rawValue)
+                    Text("Medium").tag(MenuBarIconSize.medium.rawValue)
+                    Text("Large").tag(MenuBarIconSize.large.rawValue)
+                }
+                LabeledContent("Text font") {
+                    HStack {
+                        Text(fontLabel)
+                            .foregroundStyle(.secondary)
+                        Button("Choose…") { MenuBarFontPanelController.shared.showPanel() }
+                        if !menuBarFontName.isEmpty {
+                            Button("Reset") {
+                                menuBarFontName = ""
+                                menuBarFontSize = DefaultSettings.menuBarFontSize
+                                WeatherData.shared.refreshView()
+                            }
+                        }
+                    }
+                }
                 Toggle("Temperature", isOn: $showTemperature)
                 Toggle("Temperature unit", isOn: $showTempUnit)
                 Toggle("Description", isOn: $showDescription)
@@ -93,6 +143,9 @@ struct AppearanceSettingsView: View {
         .padding()
         .onChange(of: menuBarIconType) { WeatherData.shared.refreshView() }
         .onChange(of: menuBarIconColor) { WeatherData.shared.refreshView() }
+        .onChange(of: menuBarIconSize) { WeatherData.shared.refreshView() }
+        .onChange(of: menuBarFontName) { WeatherData.shared.refreshView() }
+        .onChange(of: menuBarFontSize) { WeatherData.shared.refreshView() }
         .onChange(of: showTemperature) { WeatherData.shared.refreshView() }
         .onChange(of: showTempUnit) { WeatherData.shared.refreshView() }
         .onChange(of: showDescription) { WeatherData.shared.refreshView() }
@@ -101,6 +154,11 @@ struct AppearanceSettingsView: View {
         .onChange(of: showHumidity) { WeatherData.shared.refreshView() }
         .onChange(of: showWind) { WeatherData.shared.refreshView() }
         .onChange(of: showAQI) { WeatherData.shared.refreshView() }
+    }
+
+    private var fontLabel: String {
+        let font = Utils.menuBarFont()
+        return "\(font.displayName ?? font.fontName) \(Int(font.pointSize)) pt"
     }
 }
 

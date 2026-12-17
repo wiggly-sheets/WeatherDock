@@ -9,6 +9,9 @@ struct DefaultSettings {
     static let showTempUnit = true
     static let menuBarIconType = "sf"
     static let menuBarIconColor = "mono"
+    static let menuBarIconSize = "medium"
+    static let menuBarFontName = ""
+    static let menuBarFontSize = 12.0
     static let themeOverride = "auto"
     static let popoverMaterial = "glass"
     static let showDescription = false
@@ -38,6 +41,9 @@ struct DefaultSettings {
             "showTempUnit": showTempUnit,
             "menuBarIconType": menuBarIconType,
             "menuBarIconColor": menuBarIconColor,
+            "menuBarIconSize": menuBarIconSize,
+            "menuBarFontName": menuBarFontName,
+            "menuBarFontSize": menuBarFontSize,
             "themeOverride": themeOverride,
             "popoverMaterial": popoverMaterial,
             "showDescription": showDescription,
@@ -78,6 +84,25 @@ enum TimeFormat: String, CaseIterable, Identifiable {
 enum GetDataBy: String, Identifiable {
     case location, city
     var id: String { rawValue }
+}
+
+enum MenuBarIconSize: String, CaseIterable, Identifiable {
+    case small, medium, large
+    var id: String { rawValue }
+    var symbolPointSize: CGFloat {
+        switch self {
+        case .small: return 10
+        case .medium: return 12
+        case .large: return 15
+        }
+    }
+    var nerdPointSize: CGFloat {
+        switch self {
+        case .small: return 14
+        case .medium: return 16
+        case .large: return 20
+        }
+    }
 }
 
 enum AccentName: String, CaseIterable, Identifiable {

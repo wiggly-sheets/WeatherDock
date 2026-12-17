@@ -219,14 +219,23 @@ struct Utils {
         }
     }
 
-    static func nerdImage(code: Int, isDay: Bool, fillColor: NSColor? = nil) -> NSImage? {
+    static func menuBarFont() -> NSFont {
+        let defaults = UserDefaults.standard
+        let size = defaults.double(forKey: "menuBarFontSize")
+        let pointSize = size > 0 ? size : DefaultSettings.menuBarFontSize
+        let name = defaults.string(forKey: "menuBarFontName") ?? ""
+        if !name.isEmpty, let font = NSFont(name: name, size: pointSize) { return font }
+        return NSFont.systemFont(ofSize: pointSize)
+    }
+
+    static func nerdImage(code: Int, isDay: Bool, fillColor: NSColor? = nil, size: CGFloat = 16) -> NSImage? {
         guard let url = Bundle.main.url(forResource: "SymbolsNerdFont-Regular", withExtension: "ttf"),
               let provider = CGDataProvider(url: url as CFURL),
               let cgFont = CGFont(provider) else {
             if !loggedNerdFailure { loggedNerdFailure = true; NSLog("WD nerdImage: bundled font file unavailable") }
             return nil
         }
-        let ctFont = CTFontCreateWithGraphicsFont(cgFont, 16, nil, nil)
+        let ctFont = CTFontCreateWithGraphicsFont(cgFont, size, nil, nil)
         let attrs: NSDictionary = [kCTFontAttributeName: ctFont]
         guard let attrStr = CFAttributedStringCreate(nil, nerdIcon(code: code, isDay: isDay) as CFString, attrs) else { return nil }
         let line = CTLineCreateWithAttributedString(attrStr)
