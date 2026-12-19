@@ -166,7 +166,7 @@ struct ChartsView: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(metrics) { metric in
                 let colour = metricColor(metric)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 4) {
                         Label(metric.label, systemImage: metric.icon)
                             .foregroundStyle(colour)
@@ -356,6 +356,7 @@ struct DailyRangeChartView: View {
                     }
                 }
                 .font(.caption2)
+                .padding(.top, 4)
                 .padding(.horizontal, 20)
                 .chartXAxis {
                     AxisMarks(values: .stride(by: .day, count: 1)) { value in

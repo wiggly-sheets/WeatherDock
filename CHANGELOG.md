@@ -13,6 +13,7 @@ https://github.com/AlexStepanischev/WeatherDock
 ### Fixed
 
 - Clicking the menu bar item toggles the popover reliably, and right-clicking closes an open popover before showing the menu.
+- Chart y-axis top labels have more room below headings.
 
 ## [3.2.2] - 2026-12-14
 
