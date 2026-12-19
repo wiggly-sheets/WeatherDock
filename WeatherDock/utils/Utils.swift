@@ -219,30 +219,34 @@ struct Utils {
         }
     }
 
+    static func clampedMenuBarFontSize(_ size: Double) -> Double {
+        guard size > 0 else { return DefaultSettings.menuBarFontSize }
+        return min(max(size, DefaultSettings.menuBarFontSizeRange.lowerBound), DefaultSettings.menuBarFontSizeRange.upperBound)
+    }
+
     static func menuBarFont() -> NSFont {
         let defaults = UserDefaults.standard
-        let size = defaults.double(forKey: "menuBarFontSize")
-        let pointSize = size > 0 ? size : DefaultSettings.menuBarFontSize
-        let name = defaults.string(forKey: "menuBarFontName") ?? ""
+        let pointSize = clampedMenuBarFontSize(defaults.double(forKey: DefaultsKey.menuBarFontSize))
+        let name = defaults.string(forKey: DefaultsKey.menuBarFontName) ?? ""
         if !name.isEmpty, let font = NSFont(name: name, size: pointSize) { return font }
         return NSFont.systemFont(ofSize: pointSize)
     }
 
-    static func nerdImage(code: Int, isDay: Bool, fillColor: NSColor? = nil, size: CGFloat = 16) -> NSImage? {
+    static func nerdImage(code: Int, isDay: Bool, fillColor: NSColor? = nil, pointSize: CGFloat) -> NSImage? {
         guard let url = Bundle.main.url(forResource: "SymbolsNerdFont-Regular", withExtension: "ttf"),
               let provider = CGDataProvider(url: url as CFURL),
               let cgFont = CGFont(provider) else {
             if !loggedNerdFailure { loggedNerdFailure = true; NSLog("WD nerdImage: bundled font file unavailable") }
             return nil
         }
-        let ctFont = CTFontCreateWithGraphicsFont(cgFont, size, nil, nil)
+        let ctFont = CTFontCreateWithGraphicsFont(cgFont, pointSize, nil, nil)
         let attrs: NSDictionary = [kCTFontAttributeName: ctFont]
         guard let attrStr = CFAttributedStringCreate(nil, nerdIcon(code: code, isDay: isDay) as CFString, attrs) else { return nil }
         let line = CTLineCreateWithAttributedString(attrStr)
         let bounds = CTLineGetImageBounds(line, nil)
-        let size = NSSize(width: ceil(bounds.width), height: ceil(bounds.height))
-        guard size.width > 0, size.height > 0 else { return nil }
-        let image = NSImage(size: size)
+        let imageSize = NSSize(width: ceil(bounds.width), height: ceil(bounds.height))
+        guard imageSize.width > 0, imageSize.height > 0 else { return nil }
+        let image = NSImage(size: imageSize)
         image.lockFocus()
         if let ctx = NSGraphicsContext.current?.cgContext {
             ctx.setFillColor((fillColor ?? .black).cgColor)

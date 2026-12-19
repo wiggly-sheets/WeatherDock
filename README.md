@@ -85,6 +85,7 @@ Settings → **Appearance**:
 
 - Menu bar button: temperature, temperature unit (°F/°C), short description, city, feels-like, humidity, wind, AQI
 - Menu bar icon style: SF Symbols, Nerd Font weather glyphs (subset bundled with the app), or filled multicolour SF Symbols
+- Menu bar icon size (small, medium, large) and text font (system font or chosen face and size, 8–24 pt)
 - Popover sections: charts, hourly strip, daily forecast, radar, air quality
 - Default chart metric, accent colour, popover width (400–760 pt)
 

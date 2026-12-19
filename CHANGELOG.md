@@ -6,6 +6,14 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+### Added
+
+- Menu bar icon size and text font customization in Appearance settings.
+
+### Fixed
+
+- Clicking the menu bar item toggles the popover reliably, and right-clicking closes an open popover before showing the menu.
+
 ## [3.2.2] - 2026-12-14
 
 ### Added

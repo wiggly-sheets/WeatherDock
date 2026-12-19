@@ -17,7 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     var menu: NSMenu!
     var popOver = NSPopover()
     var clickMonitors: [Any] = []
-    private var lastPopoverClose = Date.distantPast
+    private let popoverReopenDelay: TimeInterval = 0.25
+    private var lastPopoverClose: TimeInterval = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if UserDefaults.standard.double(forKey: "popoverWidth") == 460 {
@@ -88,11 +89,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             if colour == nil { colour = legacyColour }
         }
         let isColour = colour == "color"
-        let size = MenuBarIconSize(rawValue: defaults.string(forKey: "menuBarIconSize") ?? "") ?? .medium
+        let size = MenuBarIconSize(rawValue: defaults.string(forKey: DefaultsKey.menuBarIconSize) ?? "") ?? .medium
         let config = NSImage.SymbolConfiguration(pointSize: size.symbolPointSize, weight: .regular)
         if type == "nerd" {
             let fill: NSColor? = isColour ? Utils.nerdSymbolColor(code: weather.weatherCode) : nil
-            if let image = Utils.nerdImage(code: weather.weatherCode, isDay: weather.isDay, fillColor: fill, size: size.nerdPointSize) { return image }
+            if let image = Utils.nerdImage(code: weather.weatherCode, isDay: weather.isDay, fillColor: fill, pointSize: size.nerdPointSize) { return image }
         }
         let name: String
         switch type {
@@ -169,13 +170,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     @objc private func menuButtonToggle(sender: AnyObject) {
         let eventType = NSApp.currentEvent?.type
         if eventType == .rightMouseUp {
+            if popOver.isShown {
+                recordPopoverClose()
+                popOver.performClose(sender)
+            }
             AppDelegate.statusItem!.menu = menu
             AppDelegate.statusItem!.button?.performClick(nil)
             AppDelegate.statusItem!.menu = nil
         } else {
             if popOver.isShown {
+                recordPopoverClose()
                 popOver.performClose(sender)
-            } else if Date().timeIntervalSince(lastPopoverClose) > 0.25 {
+            } else if ProcessInfo.processInfo.systemUptime - lastPopoverClose > popoverReopenDelay {
                 guard let button = AppDelegate.statusItem?.button else { return }
                 popOver.contentSize = NSSize(width: width(), height: popoverHeight())
                 popOver.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
@@ -187,23 +193,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
     }
 
+    private func recordPopoverClose() {
+        lastPopoverClose = ProcessInfo.processInfo.systemUptime
+    }
+
+    private func isStatusButtonEvent(_ event: NSEvent?) -> Bool {
+        guard let button = AppDelegate.statusItem?.button else { return false }
+        if let event, event.window === button.window { return true }
+        guard let window = button.window else { return false }
+        let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
+        return frame.contains(NSEvent.mouseLocation)
+    }
+
     private func installOutsideClickMonitors() {
         for monitor in clickMonitors { NSEvent.removeMonitor(monitor) }
         clickMonitors = []
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
-            self?.popOver.performClose(nil)
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
+            guard let self, !self.isStatusButtonEvent(event) else { return }
+            self.popOver.performClose(nil)
         }) { clickMonitors.append(global) }
         if let local = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
             guard let self else { return event }
             if let window = popOver.contentViewController?.view.window, event.window === window { return event }
-            if event.window === AppDelegate.statusItem?.button?.window { return event }
+            if self.isStatusButtonEvent(event) { return event }
             popOver.performClose(nil)
             return event
         }) { clickMonitors.append(local) }
     }
 
+    func popoverWillClose(_ notification: Notification) {
+        recordPopoverClose()
+    }
+
     func popoverDidClose(_ notification: Notification) {
-        lastPopoverClose = Date()
         for monitor in clickMonitors { NSEvent.removeMonitor(monitor) }
         clickMonitors = []
     }

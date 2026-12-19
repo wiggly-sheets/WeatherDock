@@ -1,5 +1,11 @@
 import SwiftUI
 
+enum DefaultsKey {
+    static let menuBarIconSize = "menuBarIconSize"
+    static let menuBarFontName = "menuBarFontName"
+    static let menuBarFontSize = "menuBarFontSize"
+}
+
 struct DefaultSettings {
     static let unitsOfMeasurement = UnitsOfMeasurement.imperial.rawValue
     static let pressureUnit = PressureUnits.inHg.rawValue
@@ -9,9 +15,10 @@ struct DefaultSettings {
     static let showTempUnit = true
     static let menuBarIconType = "sf"
     static let menuBarIconColor = "mono"
-    static let menuBarIconSize = "medium"
+    static let menuBarIconSize = MenuBarIconSize.medium.rawValue
     static let menuBarFontName = ""
     static let menuBarFontSize = 12.0
+    static let menuBarFontSizeRange = 8.0...24.0
     static let themeOverride = "auto"
     static let popoverMaterial = "glass"
     static let showDescription = false
@@ -41,9 +48,9 @@ struct DefaultSettings {
             "showTempUnit": showTempUnit,
             "menuBarIconType": menuBarIconType,
             "menuBarIconColor": menuBarIconColor,
-            "menuBarIconSize": menuBarIconSize,
-            "menuBarFontName": menuBarFontName,
-            "menuBarFontSize": menuBarFontSize,
+            DefaultsKey.menuBarIconSize: menuBarIconSize,
+            DefaultsKey.menuBarFontName: menuBarFontName,
+            DefaultsKey.menuBarFontSize: menuBarFontSize,
             "themeOverride": themeOverride,
             "popoverMaterial": popoverMaterial,
             "showDescription": showDescription,
