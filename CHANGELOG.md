@@ -9,10 +9,23 @@ https://github.com/AlexStepanischev/WeatherDock
 ### Added
 
 - Menu bar icon size and text font customization in Appearance settings.
+- Precipitation amount chart.
+- Label on the precipitation chance chip.
+- Radar legend, satellite infrared view, smooth animation toggle, and always-on snow colors.
+- Nowcast frames from RainViewer in the radar.
+
+### Changed
+
+- Default install location is now /Applications.
+
+### Removed
+
+- Old docs (privacy policy, terms of service, screenshots).
 
 ### Fixed
 
 - Clicking the menu bar item toggles the popover reliably, and right-clicking closes an open popover before showing the menu.
+- Radar refreshes when WeatherData updates, not only on appear.
 - Chart y-axis top labels have more room below headings.
 
 ## [3.2.2] - 2026-12-14
