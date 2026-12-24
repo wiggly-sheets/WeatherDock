@@ -44,9 +44,10 @@ struct RadarView: View {
                 Text("Rain radar")
                     .font(.headline)
                 Spacer()
-                Link("RainViewer", destination: URL(string: "https://www.rainviewer.com")!)
+                Link("LibreWXR", destination: URL(string: "https://librewxr.net")!)
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
+                    .help("Radar and nowcast: LibreWXR")
             }
             .padding(.horizontal, 14)
 
@@ -162,9 +163,16 @@ struct RadarView: View {
                 }
                 .padding(.horizontal, 14)
                 .opacity(showRain ? 1 : 0.45)
+
+                if showRain, let lead = forecastLead(maps) {
+                    Text("Includes forecast up to +\(lead) min")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, 14)
+                }
             } else if loadFailed {
                 VStack(spacing: 8) {
-                    ContentUnavailableView("Radar unavailable", systemImage: "cloud.slash", description: Text("RainViewer frames could not be loaded."))
+                    ContentUnavailableView("Radar unavailable", systemImage: "cloud.slash", description: Text("LibreWXR frames could not be loaded."))
                     Button("Retry") {
                         loadFailed = false
                         Task { await load(force: true) }
@@ -196,12 +204,23 @@ struct RadarView: View {
 
     private func frameDate(_ maps: RadarMaps) -> String {
         guard showRain, !maps.frames.isEmpty else { return "Latest" }
-        let frame = maps.frames[min(frameIndex, maps.frames.count - 1)]
+        let index = min(frameIndex, maps.frames.count - 1)
+        let frame = maps.frames[index]
+        if maps.pastCount > 0, index == maps.pastCount - 1 { return "Now" }
+        if index >= maps.pastCount, maps.pastCount > 0 {
+            let now = maps.frames[maps.pastCount - 1].time
+            return "+\((frame.time - now) / 60)m"
+        }
         let formatter = DateFormatter()
         formatter.dateFormat = "h:mm a"
         formatter.timeZone = TimeZone(secondsFromGMT: WeatherData.shared.utcOffset) ?? .gmt
-        let date = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(frame.time)))
-        return frameIndex >= maps.pastCount ? date + " fcst" : date
+        return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(frame.time)))
+    }
+
+    private func forecastLead(_ maps: RadarMaps) -> Int? {
+        guard maps.pastCount > 0, maps.frames.count > maps.pastCount, let last = maps.frames.last else { return nil }
+        let lead = (last.time - maps.frames[maps.pastCount - 1].time) / 60
+        return lead > 0 ? lead : nil
     }
 
     private func load(force: Bool = false, refreshIfStale: Bool = false) async {

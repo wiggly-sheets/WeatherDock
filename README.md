@@ -60,7 +60,7 @@ The chart scrolls sideways through all 48 hours. Hover or click to inspect any h
 
 ### Rain radar
 
-Animated RainViewer radar with play/pause, frame slider, Local/Regional/Wide zoom presets and an optional satellite (cloud) layer that can run alongside the rain layer.
+Animated LibreWXR radar with the last two hours plus one-hour nowcast, play/pause, frame slider, Local/Regional/Wide zoom presets and an optional satellite (cloud) layer that can run alongside the rain layer.
 
 ### 7-day forecast
 
@@ -98,7 +98,7 @@ Settings → **Appearance**:
 | Weather forecast | [Open-Meteo](https://open-meteo.com) | No |
 | City search | [Open-Meteo geocoding](https://open-meteo.com) | No |
 | Air quality | [Open-Meteo CAMS](https://open-meteo.com) | No |
-| Rain radar | [RainViewer](https://www.rainviewer.com), tiles © OpenStreetMap contributors | No |
+| Rain radar | [LibreWXR](https://librewxr.net), tiles © OpenStreetMap contributors | No |
 
 ---
 
@@ -143,4 +143,4 @@ Build is Swift Package Manager only: `make` runs `swift build` and assembles the
 
 MIT. Copyright © 2022 Aleksandr Stepanischev (original WeatherDock). See [LICENSE](LICENSE).
 
-Weather data and air quality by Open-Meteo (CAMS). Radar by RainViewer. Menu bar Nerd Font glyphs: Symbols Nerd Font, subset bundled under WeatherDock/Fonts (SIL OFL 1.1, see https://github.com/ryanoasis/nerd-fonts).
+Weather data and air quality by Open-Meteo (CAMS). Radar by LibreWXR. Menu bar Nerd Font glyphs: Symbols Nerd Font, subset bundled under WeatherDock/Fonts (SIL OFL 1.1, see https://github.com/ryanoasis/nerd-fonts).

@@ -6,6 +6,10 @@ https://github.com/AlexStepanischev/WeatherDock
 
 ## [Unreleased]
 
+### Changed
+
+- Rain radar now uses LibreWXR instead of RainViewer, restoring 60-minute nowcast frames alongside the past two hours of radar. Current frame shows `Now`, forecast frames show lead time, and the radar shows the forecast range.
+
 ## [3.3.0] - 2026-12-22
 
 ### Added
